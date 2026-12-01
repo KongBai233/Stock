@@ -1,0 +1,40 @@
+[tool.black]
+line-length = 120
+target-version = ['py310', 'py311', 'py312']
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+    | \.hg
+    | \.mypy_cache
+    | \.tox
+    | \.venv
+    | venv
+    | _build
+    | buck-out
+    | build
+    | dist
+    | __pycache__
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 120
+skip = [".git", "__pycache__", ".env", "venv", ".venv"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "test_*.py"]
+skips = ["B101", "B324"]  # B101: 测试中的 assert；B324: MD5/SHA1 仅用于缓存/去重键等非安全场景
+
+[tool.coverage.run]
+branch = true
+source = ["src", "api", "data_provider"]
+
+[tool.coverage.report]
+show_missing = true
+omit = [
+    "*/tests/*",
+    "*/test_*.py",
+    "*/__init__.py",
+]

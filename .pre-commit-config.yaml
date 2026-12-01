@@ -1,0 +1,34 @@
+# 代码质量门禁：提交前自动格式化并检查。
+# 安装：pip install pre-commit && pre-commit install
+# 手动全量：pre-commit run --all-files
+# 风格统一由 pyproject.toml（black/isort, line-length=120）与 setup.cfg（flake8）决定。
+repos:
+  - repo: https://github.com/psf/black
+    rev: 24.10.0
+    hooks:
+      - id: black
+        language_version: python3.12
+
+  - repo: https://github.com/pycqa/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+        args: ["--profile", "black", "--line-length", "120"]
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.1.1
+    hooks:
+      - id: flake8
+        # pyproject/setup.cfg 已 ignore 与 black 冲突的规则；此处只拦截严重问题，
+        # 风格细节由 black/isort 负责，避免与黑体格式化互相打架。
+        args: ["--select=E9,F63,F7,F82", "--show-source"]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ["--maxkb=2000"]
+      - id: check-merge-conflict
