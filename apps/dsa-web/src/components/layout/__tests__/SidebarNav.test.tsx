@@ -160,10 +160,10 @@ describe('SidebarNav', () => {
       </MemoryRouter>,
     );
 
-    const brandLink = screen.getByRole('link', { name: 'DSA' });
+    const brandLink = screen.getByRole('link', { name: 'Stock' });
     expect(brandLink).toHaveAttribute('href', '/');
     const todayLink = screen.getByRole('link', { name: '今日总览' });
-    expect(todayLink).toHaveClass('font-medium');
+    expect(todayLink).toHaveClass('font-semibold');
 
     const langButton = screen.getByRole('button', { name: /切换界面语言|Switch interface language/ });
     expect(langButton).not.toHaveClass('bg-[var(--nav-active-bg)]');

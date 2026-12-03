@@ -72,7 +72,7 @@ const AppContent: React.FC = () => {
       pageTitle = t('layout.route.notFound.title');
     }
 
-    document.title = `${pageTitle} - DSA`;
+    document.title = `${pageTitle} - Stock`;
   }, [location.pathname, t]);
 
   if (isLoading) {

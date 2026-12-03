@@ -50,7 +50,7 @@ export const Shell: React.FC<ShellProps> = ({ children }) => {
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-gradient text-[hsl(var(--primary-foreground))] shadow-[0_6px_16px_var(--nav-brand-shadow)]">
               <BarChart3 className="h-4 w-4" />
             </span>
-            <span className="text-sm font-semibold text-foreground">DSA</span>
+            <span className="text-base font-bold tracking-tight text-foreground">Stock</span>
           </Link>
         </div>
         <div className="flex items-center gap-2">
@@ -59,12 +59,12 @@ export const Shell: React.FC<ShellProps> = ({ children }) => {
         </div>
       </div>
 
-      {/* Desktop sticky full-width top navigation bar */}
+      {/* Desktop sticky centered top navigation bar */}
       <header
-        className="sticky top-0 z-40 hidden w-full border-b border-border/60 bg-background/80 backdrop-blur-md lg:block"
+        className="sticky top-0 z-40 hidden w-full border-b border-border/60 bg-background/85 backdrop-blur-md lg:block"
         aria-label={t('layout.desktopSidebar')}
       >
-        <div className="mx-auto flex h-14 w-full max-w-[1920px] items-center px-4 lg:px-6">
+        <div className="mx-auto flex h-16 w-full max-w-[1920px] items-center justify-center px-4 lg:px-6">
           <SidebarNav variant="topbar" onNavigate={() => setMobileOpen(false)} />
         </div>
       </header>

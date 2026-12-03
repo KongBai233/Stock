@@ -98,27 +98,38 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
   );
 
   if (isTopbar) {
-    const topItemClass =
-      'relative inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] leading-none text-secondary-text transition-colors hover:bg-[var(--nav-hover-bg)] hover:text-foreground';
-    const topActiveClass = 'bg-[var(--nav-active-bg)] font-medium text-[hsl(var(--primary))]';
+    const topItemBase =
+      'group relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-medium leading-none transition-all duration-200 xl:px-3 xl:text-[15px]';
+    const topItemInactive =
+      'border border-transparent text-secondary-text hover:bg-background/60 hover:text-foreground dark:hover:bg-white/[0.06]';
+    const topItemActive =
+      'border border-[hsl(var(--primary)/0.25)] bg-card font-semibold text-[hsl(var(--primary))] shadow-sm dark:border-[hsl(var(--primary)/0.35)] dark:bg-[hsl(var(--primary)/0.14)] dark:shadow-[0_2px_12px_hsl(var(--primary)/0.15)]';
     const topUtilClass =
-      'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-secondary-text transition-colors hover:bg-[var(--nav-hover-bg)] hover:text-foreground';
+      'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-medium text-secondary-text transition-colors hover:bg-background/60 hover:text-foreground dark:hover:bg-white/[0.06]';
+    const topUtilActive =
+      'bg-card text-[hsl(var(--primary))] shadow-sm dark:bg-[hsl(var(--primary)/0.14)]';
 
     return (
-      <div className="flex h-full w-full items-center justify-between gap-3">
+      <div className="flex h-full max-w-full items-center justify-center gap-3 xl:gap-5">
         <Link
           to="/"
           onClick={onNavigate}
-          className="flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 transition-colors hover:bg-[var(--nav-hover-bg)]"
+          className="group relative flex shrink-0 items-center gap-2.5 rounded-2xl px-2 py-1.5 transition-colors hover:bg-[var(--nav-hover-bg)]"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-gradient text-[hsl(var(--primary-foreground))] shadow-[0_8px_18px_var(--nav-brand-shadow)]">
-            <BarChart3 className="h-[17px] w-[17px]" />
+          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-primary-gradient text-[hsl(var(--primary-foreground))] shadow-[0_6px_18px_var(--nav-brand-shadow)] transition-transform duration-200 group-hover:scale-105">
+            <BarChart3 className="h-[18px] w-[18px]" />
+            <span
+              className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-background"
+              aria-hidden="true"
+            />
           </div>
-          <span className="text-[0.95rem] font-semibold tracking-tight text-foreground">DSA</span>
+          <span className="bg-gradient-to-r from-foreground via-foreground to-[hsl(var(--primary))] bg-clip-text text-[1.125rem] font-bold tracking-tight text-transparent">
+            Stock
+          </span>
         </Link>
 
         <nav
-          className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 xl:justify-center xl:gap-1"
+          className="no-scrollbar flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-border/60 bg-secondary/60 p-1 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04] xl:gap-1"
           aria-label={t('layout.mainNav')}
         >
           {navItems.map(({ key, labelKey, to, icon: Icon, exact, badge, groupStart }) => {
@@ -126,21 +137,24 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
             return (
               <React.Fragment key={key}>
                 {groupStart ? (
-                  <div className="mx-1.5 h-4 w-px shrink-0 bg-border/70" aria-hidden="true" />
+                  <div
+                    className="mx-1 h-1 w-1 shrink-0 rounded-full bg-border dark:bg-white/20 xl:mx-1.5"
+                    aria-hidden="true"
+                  />
                 ) : null}
                 <NavLink
                   to={to}
                   end={exact}
                   onClick={onNavigate}
                   aria-label={label}
-                  className={({ isActive }) => cn(topItemClass, isActive ? topActiveClass : '')}
+                  className={({ isActive }) => cn(topItemBase, isActive ? topItemActive : topItemInactive)}
                 >
                   {({ isActive }) => (
                     <>
                       <Icon
                         className={cn(
-                          'hidden h-4 w-4 shrink-0 xl:inline-block',
-                          isActive ? 'text-[var(--nav-icon-active)]' : 'text-current',
+                          'hidden h-4 w-4 shrink-0 transition-transform duration-200 xl:inline-block',
+                          isActive ? 'text-[hsl(var(--primary))]' : 'text-current group-hover:scale-105',
                         )}
                       />
                       <span>{label}</span>
@@ -152,6 +166,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
                           aria-label={t('layout.newChatMessage')}
                         />
                       ) : null}
+                      {isActive ? (
+                        <span
+                          className="pointer-events-none absolute inset-x-3 bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[hsl(var(--primary))] to-transparent opacity-85"
+                          aria-hidden="true"
+                        />
+                      ) : null}
                     </>
                   )}
                 </NavLink>
@@ -160,12 +180,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 rounded-2xl border border-border/60 bg-secondary/60 p-1 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
           <ThemeToggle
             variant="default"
             wrapperClassName=""
             triggerClassName={topUtilClass}
-            triggerActiveClassName={topActiveClass}
+            triggerActiveClassName={topUtilActive}
             iconClassName="h-4 w-4 shrink-0"
             labelClassName="hidden xl:inline"
           />
@@ -228,7 +248,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
           <BarChart3 className={cn(isRail ? 'h-[19px] w-[19px]' : 'h-5 w-5')} />
         </div>
         {!collapsed ? (
-          <p className={cn('min-w-0 truncate font-semibold text-foreground', isRail ? 'text-[0.95rem] leading-none' : 'text-sm')}>DSA</p>
+          <p className={cn('min-w-0 truncate font-bold tracking-tight text-foreground', isRail ? 'text-[1rem] leading-none' : 'text-base')}>Stock</p>
         ) : null}
       </div>
 
