@@ -66,6 +66,23 @@ def test_docker_compose_injects_env_without_single_file_env_mount() -> None:
     assert "../longbridge_tokens:/home/dsa/.longbridge" in common["volumes"]
 
 
+def test_docker_health_probe_is_scoped_to_server_and_uses_its_port() -> None:
+    dockerfile = (REPO_ROOT / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    compose_text = (REPO_ROOT / "docker" / "docker-compose.yml").read_text(encoding="utf-8")
+    services = yaml.safe_load(compose_text)["services"]
+
+    assert not re.search(r"^HEALTHCHECK\b", dockerfile, re.MULTILINE)
+    assert "healthcheck" not in services["analyzer"]
+
+    server = services["server"]
+    port = server["command"][server["command"].index("--port") + 1]
+    assert port == "${API_PORT:-8000}"
+    assert server["healthcheck"]["test"] == [
+        "CMD", "curl", "--fail", "--silent", "--show-error", "--noproxy", "*",
+        f"http://127.0.0.1:{port}/api/health",
+    ]
+
+
 def test_docker_compose_default_memory_recommendation_is_not_512m() -> None:
     compose_text = (REPO_ROOT / "docker" / "docker-compose.yml").read_text(encoding="utf-8")
     compose = yaml.safe_load(compose_text)

@@ -509,7 +509,9 @@ For pinned deployments or easier rollback, replace `latest` with a concrete vers
 
 ### Docker Compose Configuration
 
-`docker-compose.yml` uses YAML anchors to reuse configuration:
+The `server` health check calls `/api/health` on the service's listening port. After consecutive connection failures or HTTP errors, Docker marks it `unhealthy`. The scheduled `analyzer` service has no HTTP probe. For a custom port, run Compose from the repository root with `--env-file .env` or export `API_PORT` so the port mapping, startup command, and probe use the same value. For Web/API deployments started with `docker run`, configure your deployment platform to probe the same endpoint.
+
+The excerpt below shows how YAML anchors share configuration. See the [Compose file](../docker/docker-compose.yml) for the complete port and health check settings.
 
 ```yaml
 version: '3.8'

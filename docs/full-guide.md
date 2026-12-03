@@ -566,7 +566,9 @@ docker run -d \
 
 ### Docker Compose 配置
 
-`docker-compose.yml` 使用 YAML 锚点复用配置：
+`server` 的健康检查使用服务监听端口访问 `/api/health`。服务无法连接或接口返回 HTTP 错误时，连续探测失败后标为 `unhealthy`。`analyzer` 只运行定时任务，没有 HTTP 探针。自定义端口时，从仓库根目录运行 Compose，并使用 `--env-file .env` 或导出的 `API_PORT` 给端口映射、启动命令和探针同时赋值。直接用 `docker run` 启动 Web/API 时，可由部署平台探测同一接口。
+
+下面是使用 YAML 锚点复用配置的节选。端口与健康检查的完整配置见 [Compose 文件](../docker/docker-compose.yml)。
 
 ```yaml
 version: '3.8'

@@ -206,7 +206,8 @@ describe('AlertRuleForm', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
     fireEvent.change(screen.getByLabelText('目标范围'), { target: { value: 'portfolio_account' } });
-    await waitFor(() => expect(getAccounts).toHaveBeenCalledWith(false));
+    expect(await screen.findByRole('option', { name: 'Main #9' })).toHaveValue('9');
+    expect(getAccounts).toHaveBeenCalledWith(false);
     expect(screen.queryByText('价格突破')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('账户'), { target: { value: '9' } });
     fireEvent.change(screen.getByLabelText('止损模式'), { target: { value: 'breach' } });

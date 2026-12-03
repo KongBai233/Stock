@@ -206,19 +206,7 @@ Zeabur 服务建议从 `1G` 内存起步；`512M` 仅适合轻量 Web/API、单�
 
 ## 7. 健康检查
 
-系统内置了健康检查机制，默认检查：
-
-- WebUI 模式：检查 `http://localhost:8000/health` 端点
-- FastAPI 模式：检查 `http://localhost:8000/api/health` 端点
-- 非服务模式：始终返回健康状态
-
-健康检查配置如下：
-
-```dockerfile
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/api/health || curl -f http://localhost:8000/health \
-    || python -c "import sys; sys.exit(0)"
-```
+Web/API 模式请在部署平台使用 HTTP 探针检查 `/api/health`。探针端口填写应用实际监听端口，默认是 8000。定时任务模式无需 HTTP 探针。
 
 ## 8. 常见问题
 
