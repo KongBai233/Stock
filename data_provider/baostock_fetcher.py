@@ -17,7 +17,7 @@ BaostockFetcher - 备用数据源 2 (Priority 3)
 import logging
 import re
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Generator
 
 import pandas as pd
@@ -244,7 +244,13 @@ class BaostockFetcher(BaseFetcher):
                     raise DataFetchError(f"Baostock 未查询到 {stock_code} 的数据")
                 
                 df = pd.DataFrame(data_list, columns=rs.fields)
-                
+                if not df.empty:
+                    df.attrs["history_metadata"] = {
+                        "adjustment": "qfq",
+                        "quality": "available",
+                        "upstream_source": "baostock",
+                        "fetched_at": datetime.now(timezone.utc).isoformat(),
+                    }
                 return df
                 
             except Exception as e:

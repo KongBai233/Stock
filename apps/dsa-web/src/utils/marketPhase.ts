@@ -116,3 +116,16 @@ export const getMarketPhaseSummaryLabel = (
 
 export const getPartialBarLabel = (language?: ReportLanguage | null): string =>
   TEXT[normalizeReportLanguage(language)].partialBar;
+
+const ACTIVE_TRADING_PHASES = new Set([
+  'open',
+  'trading',
+  'intraday',
+  'morning',
+  'afternoon',
+  'call_auction',
+  'closing_auction',
+]);
+
+export const isActiveTradingPhase = (phase?: string | null): boolean =>
+  Boolean(phase && ACTIVE_TRADING_PHASES.has(phase.trim().toLowerCase()));

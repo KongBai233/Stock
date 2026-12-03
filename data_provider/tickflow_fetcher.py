@@ -205,7 +205,16 @@ class TickFlowFetcher(BaseFetcher):
             context="single",
         )
         self._set_daily_cache(cache_key, raw_df)
-        return raw_df.copy()
+        result_df = raw_df.copy()
+        if not result_df.empty:
+            adj_map = {"qfq": "qfq", "hfq": "hfq", "none": "none", "forward": "qfq", "backward": "hfq"}
+            result_df.attrs["history_metadata"] = {
+                "adjustment": adj_map.get(str(self.kline_adjust).lower(), "unknown"),
+                "quality": "available",
+                "upstream_source": "tickflow",
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+            }
+        return result_df
 
     def _normalize_data(self, df: pd.DataFrame, stock_code: str) -> pd.DataFrame:
         raw = self._coerce_frame(df)

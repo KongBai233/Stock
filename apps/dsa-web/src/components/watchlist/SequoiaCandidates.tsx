@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   sequoiaCandidatesApi, type CandidateStatus, type ImportResult, type SequoiaCandidate,
@@ -7,7 +8,7 @@ import {
 import { toApiErrorMessage } from '../../api/error';
 import { systemConfigApi } from '../../api/systemConfig';
 import { getSecurityWorkspacePath, includesStockCode } from '../../utils/stockCode';
-import { Button, Card } from '../common';
+import { Button } from '../common';
 
 const PAGE_SIZE = 20;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -181,10 +182,32 @@ function CandidateList() {
 
 export default function SequoiaCandidates() {
   const [open, setOpen] = useState(false);
-  return <Card title="Sequoia-X 策略候选" className="min-w-0">
-    <Button type="button" size="sm" variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-      {open ? '收起候选池' : '打开候选池'}
-    </Button>
-    {open && <CandidateList />}
-  </Card>;
+  return (
+    <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary shadow-[0_10px_30px_rgba(6,182,212,0.14)]">
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold tracking-normal text-foreground">Sequoia-X 策略候选</h2>
+            <p className="text-xs text-secondary-text">导入收盘后导出的 CSV，管理待观察候选与 1/3/5 日复盘</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? '收起候选池' : '打开候选池'}
+            <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </Button>
+        </div>
+      </div>
+      {open && <CandidateList />}
+    </section>
+  );
 }

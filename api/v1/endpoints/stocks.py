@@ -23,6 +23,8 @@ from sqlalchemy.orm import Session
 from api.deps import get_db, get_system_config_service
 
 from api.v1.schemas.stocks import (
+    BatchStockQuotesRequest,
+    BatchStockQuotesResponse,
     ExtractFromImageResponse,
     ExtractItem,
     KLineData,
@@ -456,6 +458,61 @@ def put_watchlist_details(
     )
     db.commit()
     return WatchlistDetailsItem(stock_code=key, **fields)
+
+
+@router.post(
+    "/quotes/batch",
+    response_model=BatchStockQuotesResponse,
+    responses={
+        200: {"description": "批量实时行情数据（部分失败不影响其他标的）"},
+        422: {"description": "请求参数校验失败", "model": ErrorResponse},
+        500: {"description": "服务器错误", "model": ErrorResponse},
+    },
+    summary="批量获取股票实时行情",
+    description="单次最多查询 50 只标的的实时行情，去重保序，单只非法或取数失败不阻断其他标的",
+)
+def get_stock_quotes_batch(request: BatchStockQuotesRequest) -> BatchStockQuotesResponse:
+    try:
+        service = StockService()
+        result = service.get_realtime_quotes_batch(
+            request.stock_codes,
+            force_refresh=request.force_refresh,
+        )
+        quotes = {
+            code: StockQuote(
+                stock_code=item.get("stock_code", code),
+                stock_name=item.get("stock_name"),
+                current_price=item.get("current_price", 0.0),
+                change=item.get("change"),
+                change_percent=item.get("change_percent"),
+                open=item.get("open"),
+                high=item.get("high"),
+                low=item.get("low"),
+                prev_close=item.get("prev_close"),
+                volume=item.get("volume"),
+                amount=item.get("amount"),
+                update_time=item.get("update_time"),
+                provider_timestamp=item.get("provider_timestamp"),
+                is_stale=item.get("is_stale"),
+                source=item.get("source"),
+            )
+            for code, item in result.get("quotes", {}).items()
+        }
+        return BatchStockQuotesResponse(
+            quotes=quotes,
+            errors=result.get("errors", {}),
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"批量获取实时行情失败: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "internal_error",
+                "message": f"批量获取实时行情失败: {str(e)}",
+            },
+        )
 
 
 @router.get(

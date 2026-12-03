@@ -118,3 +118,18 @@ export function getSecurityWorkspacePath(stockCode: string): string | undefined 
   if (/^\d{6}$/.test(code)) return `/securities/cn/${code}`;
   if (/^HK\d{5}$/.test(code)) return `/securities/hk/${code.slice(2)}`;
 }
+
+export type WatchlistHoldingInfo = {
+  realQuantity: number;
+  paperQuantity: number;
+  realPnlPct: number | null;
+  paperPnlPct: number | null;
+};
+
+export function normalizeHoldingKey(code: string, market?: string): string {
+  const trimmed = code.trim().toUpperCase();
+  if (market?.toLowerCase() === 'hk' || trimmed.startsWith('HK')) {
+    return `HK${trimmed.replace(/^HK/, '').padStart(5, '0')}`;
+  }
+  return trimmed.replace(/^(SH|SZ)/, '');
+}

@@ -19,7 +19,9 @@ import random
 import time
 from threading import BoundedSemaphore, RLock, Thread
 from abc import ABC, abstractmethod
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Callable, Optional, List, Tuple, Dict, Any
 
 import pandas as pd
@@ -514,6 +516,12 @@ class BaseFetcher(ABC):
                     return pd.DataFrame(columns=STANDARD_COLUMNS)
                 raise DataFetchError(f"[{self.name}] 未获取到 {stock_code} 的数据")
             
+            raw_history_metadata = (
+                dict(raw_df.attrs["history_metadata"])
+                if isinstance(raw_df.attrs.get("history_metadata"), dict)
+                else None
+            )
+
             # Step 2: 标准化列名
             df = self._normalize_data(raw_df, stock_code)
             
@@ -522,6 +530,9 @@ class BaseFetcher(ABC):
             
             # Step 4: 计算技术指标
             df = self._calculate_indicators(df)
+
+            if raw_history_metadata and "history_metadata" not in df.attrs:
+                df.attrs["history_metadata"] = raw_history_metadata
 
             elapsed = time.time() - request_start
             logger.info(
@@ -1788,6 +1799,113 @@ class DataFetcherManager:
         }
         return mapping.get(fetcher_name, fetcher_name.replace("Fetcher", "").lower())
 
+    @staticmethod
+    @lru_cache(maxsize=2)
+    def _get_realtime_exchange_calendar(exchange: str):
+        try:
+            import exchange_calendars
+
+            return exchange_calendars.get_calendar(exchange)
+        except Exception:
+            return None
+
+    @classmethod
+    def _evaluate_realtime_is_stale(
+        cls,
+        quote,
+        provider_dt: datetime,
+        fetched_dt: datetime,
+        ttl: int,
+    ) -> bool:
+        """Distinguish intraday vs after-hours staleness for CN/HK quotes.
+
+        During active trading hours, staleness uses `stale_seconds > ttl`.
+        After market close (or on non-trading days), a snapshot from the close
+        of the most recent completed trading session is NOT stale.
+        """
+        stale_seconds = max(0, int((fetched_dt - provider_dt).total_seconds()))
+        market_tz = timezone(timedelta(hours=8))
+
+        code = str(getattr(quote, "code", "") or "").strip()
+        market = str(getattr(quote, "market", "") or "").strip().lower()
+        exchange: Optional[str] = None
+        if market == "hk" or (not market and code and _is_hk_market(code)):
+            exchange = "XHKG"
+        elif market == "cn" or (
+            not market and code and (normalize_stock_code(code).isdigit() and len(normalize_stock_code(code)) == 6)
+        ):
+            exchange = "XSHG"
+
+        if exchange is None:
+            return stale_seconds > ttl
+
+        calendar = cls._get_realtime_exchange_calendar(exchange)
+        if calendar is None:
+            return stale_seconds > ttl
+
+        now_local = fetched_dt.astimezone(market_tz)
+        provider_local = provider_dt.astimezone(market_tz)
+        today = now_local.date()
+
+        try:
+            sessions = calendar.sessions_in_range(
+                (today - timedelta(days=45)).isoformat(),
+                (today + timedelta(days=1)).isoformat(),
+            )
+            days = sorted(
+                {s.date() if hasattr(s, "date") else s for s in sessions}
+            )
+            if not days:
+                return stale_seconds > ttl
+
+            if today in days:
+                today_open = calendar.session_open(pd.Timestamp(today))
+                today_close = calendar.session_close(pd.Timestamp(today))
+                if getattr(today_open, "tzinfo", None) is None:
+                    today_open = today_open.tz_localize("UTC")
+                if getattr(today_close, "tzinfo", None) is None:
+                    today_close = today_close.tz_localize("UTC")
+                open_local = today_open.to_pydatetime().astimezone(market_tz)
+                close_local = today_close.to_pydatetime().astimezone(market_tz)
+
+                # Intraday: enforce TTL strictly
+                if open_local <= now_local <= close_local:
+                    return stale_seconds > ttl
+
+                # After today's close: today is the last completed session
+                if now_local > close_local:
+                    last_completed = today
+                    last_close_local = close_local
+                else:
+                    earlier = [d for d in days if d < today]
+                    if not earlier:
+                        return stale_seconds > ttl
+                    last_completed = earlier[-1]
+                    prev_close = calendar.session_close(pd.Timestamp(last_completed))
+                    if getattr(prev_close, "tzinfo", None) is None:
+                        prev_close = prev_close.tz_localize("UTC")
+                    last_close_local = prev_close.to_pydatetime().astimezone(market_tz)
+            else:
+                earlier = [d for d in days if d < today]
+                if not earlier:
+                    return stale_seconds > ttl
+                last_completed = earlier[-1]
+                prev_close = calendar.session_close(pd.Timestamp(last_completed))
+                if getattr(prev_close, "tzinfo", None) is None:
+                    prev_close = prev_close.tz_localize("UTC")
+                last_close_local = prev_close.to_pydatetime().astimezone(market_tz)
+
+            # Outside active session: closing snapshot of the last completed session is fresh
+            if provider_local.date() > last_completed:
+                return False
+            if provider_local.date() == last_completed and provider_local >= (
+                last_close_local - timedelta(seconds=max(ttl, 600))
+            ):
+                return False
+            return True
+        except Exception:
+            return stale_seconds > ttl
+
     def _enrich_realtime_quote(
         self,
         quote,
@@ -1813,12 +1931,13 @@ class DataFetcherManager:
             setattr(quote, "is_stale", None)
             return quote
 
-        setattr(quote, "provider_timestamp", provider_dt.isoformat())
+        market_tz = timezone(timedelta(hours=8))
+        setattr(quote, "provider_timestamp", provider_dt.astimezone(market_tz).isoformat())
         fetched_dt = self._parse_realtime_timestamp(fetched_at) or datetime.now(timezone.utc)
         stale_seconds = max(0, int((fetched_dt - provider_dt).total_seconds()))
-        ttl = realtime_cache_ttl if realtime_cache_ttl is not None else 600
+        ttl = int(realtime_cache_ttl if realtime_cache_ttl is not None else 600)
         setattr(quote, "stale_seconds", stale_seconds)
-        setattr(quote, "is_stale", stale_seconds > int(ttl))
+        setattr(quote, "is_stale", self._evaluate_realtime_is_stale(quote, provider_dt, fetched_dt, ttl))
         return quote
     
     def get_realtime_quote(self, stock_code: str, *, log_final_failure: bool = True):
@@ -2103,10 +2222,89 @@ class DataFetcherManager:
     @classmethod
     def _quote_needs_supplement(cls, quote) -> bool:
         """Check if any key supplementary field is still None."""
+        code = str(getattr(quote, "code", "") or "").strip()
+        if code and _is_etf_code(code) and getattr(quote, "has_basic_data", lambda: False)():
+            # ETFs do not carry PE/PB/market-cap valuation metrics; avoid triggering
+            # slow full-market fallbacks (e.g. efinance/akshare_em) once price data is fetched.
+            return False
         for f in cls._SUPPLEMENT_FIELDS:
             if getattr(quote, f, None) is None:
                 return True
         return False
+
+    def get_realtime_quotes_batch(
+        self,
+        stock_codes: List[str],
+        *,
+        max_workers: int = 6,
+    ) -> Dict[str, Any]:
+        """Batch fetch realtime quotes using Tencent batch endpoint + bounded thread pool fallback."""
+        if not stock_codes:
+            return {}
+
+        from src.config import get_config
+        config = get_config()
+        if not getattr(config, "enable_realtime_quote", True):
+            return {}
+
+        deduped: List[str] = []
+        seen: set[str] = set()
+        for raw in stock_codes:
+            code = str(raw).strip()
+            if code and code not in seen:
+                seen.add(code)
+                deduped.append(code)
+
+        if not deduped:
+            return {}
+
+        source_priority = [
+            s.strip().lower()
+            for s in str(getattr(config, "realtime_source_priority", "") or "").split(",")
+            if s.strip()
+        ]
+        ttl = getattr(config, "realtime_cache_ttl", None)
+        results: Dict[str, Any] = {}
+
+        # Step 1: Fast single-request batch fetch via Tencent for A-share / ETF / HK symbols
+        if any(src in ("tencent", "akshare_qq") for src in source_priority):
+            ak_fetcher = self._get_fetcher_by_name("AkshareFetcher", capability="realtime_quote")
+            if ak_fetcher is not None and hasattr(ak_fetcher, "get_realtime_quotes_batch"):
+                try:
+                    batch_raw = ak_fetcher.get_realtime_quotes_batch(deduped)
+                    for orig_code, quote in (batch_raw or {}).items():
+                        if quote is not None and quote.has_basic_data():
+                            results[orig_code] = self._enrich_realtime_quote(
+                                quote,
+                                realtime_cache_ttl=ttl,
+                            )
+                except Exception as exc:
+                    logger.warning(f"[批量行情] 腾讯批量拉取异常，将回退单只查询: {exc}")
+
+        # Step 2: Bounded thread pool fallback for any remaining symbols (e.g. US stocks or misses)
+        remaining = [code for code in deduped if code not in results]
+        if len(remaining) == 1:
+            code = remaining[0]
+            quote = self.get_realtime_quote(code, log_final_failure=False)
+            if quote is not None:
+                results[code] = quote
+        elif len(remaining) > 1:
+            workers = max(1, min(max_workers, len(remaining)))
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                future_map = {
+                    executor.submit(self.get_realtime_quote, code, log_final_failure=False): code
+                    for code in remaining
+                }
+                for future in as_completed(future_map):
+                    code = future_map[future]
+                    try:
+                        quote = future.result()
+                        if quote is not None:
+                            results[code] = quote
+                    except Exception as exc:
+                        logger.warning(f"[批量行情] 回退获取 {code} 失败: {exc}")
+
+        return results
 
     @classmethod
     def _merge_quote_fields(cls, primary, secondary) -> list:

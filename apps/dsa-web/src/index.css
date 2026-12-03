@@ -133,7 +133,7 @@
   --nav-brand-shadow: hsl(var(--primary) / 0.2);
 
   /* Shell Sidebar Custom */
-  --shell-sidebar-border: hsl(193 100% 43% / 0.35);
+  --shell-sidebar-border: hsl(218 24% 82% / 0.85);
 
   /* Home page related (using HSL format) */
   --home-loading-ring-track: hsl(var(--primary) / 0.2);
@@ -397,6 +397,7 @@
   --text-muted-text: hsl(var(--muted-text));
 
   /* Navigation related (Dark theme) */
+  --shell-sidebar-border: hsl(var(--foreground) / 0.11);
   --nav-active-bg: hsl(var(--primary) / 0.11);
   --nav-active-border: hsl(var(--primary) / 0.3);
   --nav-active-shadow: hsl(var(--primary) / 0.05);
@@ -1099,8 +1100,8 @@ textarea {
 .terminal-card {
   --terminal-card-border: var(--border-default);
   --terminal-card-border-hover: var(--border-hover);
-  --terminal-card-gradient-start: var(--border-accent);
-  --terminal-card-gradient-mid: var(--border-purple);
+  --terminal-card-gradient-start: hsl(var(--primary) / 0.18);
+  --terminal-card-gradient-mid: hsl(247 84% 66% / 0.11);
   --terminal-card-gradient-end: var(--border-dim);
   --terminal-card-shadow: var(--shadow-soft-card);
   --terminal-card-shadow-hover: var(--shadow-soft-card-strong);
@@ -1147,7 +1148,7 @@ textarea {
 }
 
 .terminal-card-hover:hover {
-  --terminal-card-gradient-start: var(--terminal-card-border-hover);
+  --terminal-card-gradient-start: hsl(var(--primary) / 0.32);
   transform: translateY(-1px);
   border-color: var(--terminal-card-border-hover);
   box-shadow: var(--terminal-card-shadow-hover);
@@ -2921,4 +2922,13 @@ textarea {
   .backtest-table-scroll-hint {
     text-align: left;
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

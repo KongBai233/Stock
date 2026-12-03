@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { alertsApi } from '../../api/alerts';
@@ -36,7 +36,14 @@ vi.mock('../../api/stocks', () => ({
 }));
 vi.mock('../../api/history', () => ({ historyApi: { getList: vi.fn().mockResolvedValue({ items: [] }) } }));
 vi.mock('../../api/alerts', () => ({
-  alertsApi: { listTriggers: vi.fn().mockResolvedValue({ items: [{ id: 1, reason: '触及预警线', target: 'hk00700' }] }) },
+  alertsApi: {
+    listTriggers: vi.fn().mockResolvedValue({ items: [{ id: 1, reason: '触及预警线', target: 'hk00700' }] }),
+    listRules: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    createRule: vi.fn().mockResolvedValue({
+      id: 10, name: 'hk00700', targetScope: 'single_symbol', target: 'hk00700',
+      alertType: 'price_cross', parameters: { direction: 'above', price: 380 }, severity: 'warning', enabled: true, source: 'manual',
+    }),
+  },
 }));
 
 function open(path: string) {
@@ -62,5 +69,27 @@ it('scopes the holdings, alerts, and consensus to the market and symbol and pref
 it('rejects unsupported path parameters', () => {
   open('/securities/us/AAPL');
   expect(screen.getByText('该标的工作台仅支持 A 股和港股。')).toBeInTheDocument();
+});
+
+it('links to chat, home, and paper trading with security context and creates an alert rule', async () => {
+  open('/securities/hk/00700');
+  expect(await screen.findByRole('link', { name: '去 AI 问股' })).toHaveAttribute('href', '/chat?stock=hk00700&name=');
+  expect(screen.getByRole('link', { name: '去首页分析' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: '模拟盘下单' })).toHaveAttribute('href', '/paper-trading?market=hk&symbol=00700');
+
+  fireEvent.click(screen.getByRole('button', { name: '新建告警' }));
+  fireEvent.change(screen.getByLabelText('目标价格'), { target: { value: '380' } });
+  fireEvent.click(screen.getByRole('button', { name: '确认创建' }));
+
+  expect(await screen.findByText('已为 hk00700 创建告警规则。')).toBeInTheDocument();
+  expect(alertsApi.createRule).toHaveBeenCalledWith({
+    targetScope: 'single_symbol',
+    target: 'hk00700',
+    alertType: 'price_cross',
+    severity: 'warning',
+    enabled: true,
+    name: undefined,
+    parameters: { direction: 'above', price: 380 },
+  });
 });
 

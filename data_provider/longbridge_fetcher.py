@@ -27,7 +27,7 @@ import logging
 import os
 import time
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional, Dict, Any
 
@@ -921,7 +921,15 @@ class LongbridgeFetcher(BaseFetcher):
                 "turnover": safe_float(getattr(c, "turnover", None)),
             })
 
-        return pd.DataFrame(rows)
+        df = pd.DataFrame(rows)
+        if not df.empty:
+            df.attrs["history_metadata"] = {
+                "adjustment": "qfq",
+                "quality": "available",
+                "upstream_source": "longbridge",
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+            }
+        return df
 
     def _normalize_data(self, df: pd.DataFrame, stock_code: str) -> pd.DataFrame:
         """Normalize column names to standard format."""

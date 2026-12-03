@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import pandas as pd
@@ -91,6 +91,15 @@ class TencentFetcher(BaseFetcher):
                 end_date,
             )
             return _empty_daily_frame()
+        data_node = payload.get("data") if isinstance(payload, dict) else None
+        symbol_node = data_node.get(symbol) if isinstance(data_node, dict) else None
+        adjustment = "qfq" if isinstance(symbol_node, dict) and symbol_node.get("qfqday") else "none"
+        df.attrs["history_metadata"] = {
+            "adjustment": adjustment,
+            "quality": "available",
+            "upstream_source": "tencent",
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+        }
         return df
 
     def _normalize_data(self, df: pd.DataFrame, stock_code: str) -> pd.DataFrame:

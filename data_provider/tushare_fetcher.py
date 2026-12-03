@@ -18,7 +18,7 @@ import json as _json
 import logging
 import re
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Tuple, List, Dict, Any
 
 import pandas as pd
@@ -532,7 +532,14 @@ class TushareFetcher(BaseFetcher):
                     start_date=ts_start,
                     end_date=ts_end,
                 )
-            
+
+            if df is not None and not df.empty and "history_metadata" not in df.attrs:
+                df.attrs["history_metadata"] = {
+                    "adjustment": "none",
+                    "quality": "available",
+                    "upstream_source": "tushare",
+                    "fetched_at": datetime.now(timezone.utc).isoformat(),
+                }
             return df
             
         except Exception as e:

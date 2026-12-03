@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, BarChart3, Bell, BriefcaseBusiness, CalendarDays, ClipboardList, Gauge, Home, LogOut, MessageSquareQuote, Search, Settings2 } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { SCREENING_CONFIG_CHANGED_EVENT, SYSTEM_CONFIG_CHANGED_EVENT, screeningApi } from '../../api/screening';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAgentChatStore } from '../../stores/agentChatStore';
@@ -15,7 +15,7 @@ import { ThemeToggle } from '../theme/ThemeToggle';
 type SidebarNavProps = {
   collapsed?: boolean;
   onNavigate?: () => void;
-  variant?: 'default' | 'rail';
+  variant?: 'default' | 'rail' | 'topbar';
 };
 
 type NavItem = {
@@ -25,6 +25,7 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
   badge?: 'completion';
+  groupStart?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -32,11 +33,11 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'today', labelKey: 'layout.nav.today', to: '/today', icon: CalendarDays },
   { key: 'chat', labelKey: 'layout.nav.chat', to: '/chat', icon: MessageSquareQuote, badge: 'completion' },
   { key: 'screening', labelKey: 'layout.nav.screening', to: '/screening', icon: Search },
-  { key: 'portfolio', labelKey: 'layout.nav.portfolio', to: '/portfolio', icon: BriefcaseBusiness },
+  { key: 'portfolio', labelKey: 'layout.nav.portfolio', to: '/portfolio', icon: BriefcaseBusiness, groupStart: true },
   { key: 'decision-signals', labelKey: 'layout.nav.decisionSignals', to: '/decision-signals', icon: Activity },
   { key: 'paper-trading', labelKey: 'layout.nav.paperTrading', to: '/paper-trading', icon: ClipboardList },
   { key: 'backtest', labelKey: 'layout.nav.backtest', to: '/backtest', icon: BarChart3 },
-  { key: 'alerts', labelKey: 'layout.nav.alerts', to: '/alerts', icon: Bell },
+  { key: 'alerts', labelKey: 'layout.nav.alerts', to: '/alerts', icon: Bell, groupStart: true },
   { key: 'usage', labelKey: 'layout.nav.usage', to: '/usage', icon: Gauge },
   { key: 'settings', labelKey: 'layout.nav.settings', to: '/settings', icon: Settings2 },
 ];
@@ -76,7 +77,123 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
   }, []);
 
   const navItems = showScreeningNav ? NAV_ITEMS : NAV_ITEMS.filter((item) => item.key !== 'screening');
+  const isTopbar = variant === 'topbar';
   const isRail = variant === 'rail';
+
+  const logoutDialog = (
+    <ConfirmDialog
+      isOpen={showLogoutConfirm}
+      title={t('layout.logoutTitle')}
+      message={t('layout.logoutMessage')}
+      confirmText={t('layout.logoutConfirm')}
+      cancelText={t('common.cancel')}
+      isDanger
+      onConfirm={() => {
+        setShowLogoutConfirm(false);
+        onNavigate?.();
+        void logout();
+      }}
+      onCancel={() => setShowLogoutConfirm(false)}
+    />
+  );
+
+  if (isTopbar) {
+    const topItemClass =
+      'relative inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] leading-none text-secondary-text transition-colors hover:bg-[var(--nav-hover-bg)] hover:text-foreground';
+    const topActiveClass = 'bg-[var(--nav-active-bg)] font-medium text-[hsl(var(--primary))]';
+    const topUtilClass =
+      'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-secondary-text transition-colors hover:bg-[var(--nav-hover-bg)] hover:text-foreground';
+
+    return (
+      <div className="flex h-full w-full items-center justify-between gap-3">
+        <Link
+          to="/"
+          onClick={onNavigate}
+          className="flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 transition-colors hover:bg-[var(--nav-hover-bg)]"
+        >
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-gradient text-[hsl(var(--primary-foreground))] shadow-[0_8px_18px_var(--nav-brand-shadow)]">
+            <BarChart3 className="h-[17px] w-[17px]" />
+          </div>
+          <span className="text-[0.95rem] font-semibold tracking-tight text-foreground">DSA</span>
+        </Link>
+
+        <nav
+          className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 xl:justify-center xl:gap-1"
+          aria-label={t('layout.mainNav')}
+        >
+          {navItems.map(({ key, labelKey, to, icon: Icon, exact, badge, groupStart }) => {
+            const label = t(labelKey);
+            return (
+              <React.Fragment key={key}>
+                {groupStart ? (
+                  <div className="mx-1.5 h-4 w-px shrink-0 bg-border/70" aria-hidden="true" />
+                ) : null}
+                <NavLink
+                  to={to}
+                  end={exact}
+                  onClick={onNavigate}
+                  aria-label={label}
+                  className={({ isActive }) => cn(topItemClass, isActive ? topActiveClass : '')}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        className={cn(
+                          'hidden h-4 w-4 shrink-0 xl:inline-block',
+                          isActive ? 'text-[var(--nav-icon-active)]' : 'text-current',
+                        )}
+                      />
+                      <span>{label}</span>
+                      {badge === 'completion' && completionBadge ? (
+                        <StatusDot
+                          tone="info"
+                          data-testid="chat-completion-badge"
+                          className="ml-0.5 h-2 w-2 shadow-[0_0_8px_var(--nav-indicator-shadow)]"
+                          aria-label={t('layout.newChatMessage')}
+                        />
+                      ) : null}
+                    </>
+                  )}
+                </NavLink>
+              </React.Fragment>
+            );
+          })}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <ThemeToggle
+            variant="default"
+            wrapperClassName=""
+            triggerClassName={topUtilClass}
+            triggerActiveClassName={topActiveClass}
+            iconClassName="h-4 w-4 shrink-0"
+            labelClassName="hidden xl:inline"
+          />
+          <UiLanguageToggle
+            variant="default"
+            wrapperClassName=""
+            triggerClassName={topUtilClass}
+            iconClassName="h-4 w-4 shrink-0"
+            labelClassName="hidden xl:inline"
+          />
+          {authEnabled ? (
+            <button
+              type="button"
+              onClick={() => setShowLogoutConfirm(true)}
+              className={topUtilClass}
+              aria-label={t('layout.logout')}
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span className="hidden xl:inline">{t('layout.logout')}</span>
+            </button>
+          ) : null}
+        </div>
+
+        {logoutDialog}
+      </div>
+    );
+  }
+
   const itemBaseClass = cn(
     'group relative flex h-[var(--nav-item-height)] w-full items-center overflow-hidden rounded-2xl border border-transparent text-sm leading-none text-secondary-text transition-all',
     isRail
@@ -116,42 +233,54 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
       </div>
 
       <nav className={cn('flex flex-col gap-1.5', isRail ? '' : 'flex-1')} aria-label={t('layout.mainNav')}>
-        {navItems.map(({ key, labelKey, to, icon: Icon, exact, badge }) => {
+        {navItems.map(({ key, labelKey, to, icon: Icon, exact, badge, groupStart }) => {
           const label = t(labelKey);
           return (
-          <NavLink
-            key={key}
-            to={to}
-            end={exact}
-            onClick={onNavigate}
-            aria-label={label}
-            className={({ isActive }) =>
-              cn(
-                itemInteractiveClass,
-                isActive ? itemActiveClass : ''
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon className={cn(itemIconClass, isActive ? 'text-[var(--nav-icon-active)]' : 'text-current')} />
-                {!collapsed ? <span className={itemLabelClass}>{label}</span> : null}
-                {badge === 'completion' && completionBadge ? (
-                  <StatusDot
-                    tone="info"
-                    data-testid="chat-completion-badge"
-                    className={cn(
-                      'absolute right-3 border-2 border-background shadow-[0_0_10px_var(--nav-indicator-shadow)]',
-                      collapsed ? 'right-2 top-2' : ''
-                    )}
-                    aria-label={t('layout.newChatMessage')}
-                  />
-                ) : null}
-              </>
-            )}
-          </NavLink>
-        );
+            <React.Fragment key={key}>
+              {groupStart ? (
+                <div
+                  className={cn(
+                    'my-1 h-px bg-border/60',
+                    isRail ? 'mx-2' : 'mx-3',
+                  )}
+                  aria-hidden="true"
+                />
+              ) : null}
+              <NavLink
+                to={to}
+                end={exact}
+                onClick={onNavigate}
+                aria-label={label}
+                className={({ isActive }) =>
+                  cn(
+                    itemInteractiveClass,
+                    isActive ? itemActiveClass : ''
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className={cn(itemIconClass, isActive ? 'text-[var(--nav-icon-active)]' : 'text-current')} />
+                    {!collapsed ? <span className={itemLabelClass}>{label}</span> : null}
+                    {badge === 'completion' && completionBadge ? (
+                      <StatusDot
+                        tone="info"
+                        data-testid="chat-completion-badge"
+                        className={cn(
+                          'absolute right-3 border-2 border-background shadow-[0_0_10px_var(--nav-indicator-shadow)]',
+                          collapsed ? 'right-2 top-2' : ''
+                        )}
+                        aria-label={t('layout.newChatMessage')}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </NavLink>
+            </React.Fragment>
+          );
         })}
+
+        <div className={cn('my-1 h-px bg-border/60', isRail ? 'mx-2' : 'mx-3')} aria-hidden="true" />
 
         <ThemeToggle
           variant={isRail ? 'rail' : 'nav'}
@@ -167,7 +296,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
           collapsed={collapsed}
           wrapperClassName="w-full"
           triggerClassName={itemInteractiveClass}
-          triggerActiveClassName={itemActiveClass}
           iconClassName={itemIconClass}
           labelClassName={itemLabelClass}
         />
@@ -187,20 +315,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
         </button>
       ) : null}
 
-      <ConfirmDialog
-        isOpen={showLogoutConfirm}
-        title={t('layout.logoutTitle')}
-        message={t('layout.logoutMessage')}
-        confirmText={t('layout.logoutConfirm')}
-        cancelText={t('common.cancel')}
-        isDanger
-        onConfirm={() => {
-          setShowLogoutConfirm(false);
-          onNavigate?.();
-          void logout();
-        }}
-        onCancel={() => setShowLogoutConfirm(false)}
-      />
+      {logoutDialog}
     </div>
   );
 };

@@ -9,7 +9,7 @@
 2. 定义历史 K 线数据模型
 """
 
-from typing import Annotated, Optional, List
+from typing import Annotated, Dict, Optional, List
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -59,6 +59,34 @@ class StockQuote(BaseModel):
             "update_time": "2024-01-01T15:00:00"
         }
     })
+
+
+class BatchStockQuotesRequest(BaseModel):
+    """批量实时行情请求"""
+
+    stock_codes: List[str] = Field(
+        ...,
+        min_length=1,
+        max_length=50,
+        description="股票代码列表（单次最多50只，自动去重保序）",
+    )
+    force_refresh: bool = Field(
+        False,
+        description="是否跳过短时缓存强制刷新",
+    )
+
+
+class BatchStockQuotesResponse(BaseModel):
+    """批量实时行情响应"""
+
+    quotes: Dict[str, StockQuote] = Field(
+        default_factory=dict,
+        description="成功获取的行情映射，键为原样传入的 stock_code",
+    )
+    errors: Dict[str, str] = Field(
+        default_factory=dict,
+        description="失败标的错误原因映射，键为原样传入的 stock_code",
+    )
 
 
 class KLineData(BaseModel):

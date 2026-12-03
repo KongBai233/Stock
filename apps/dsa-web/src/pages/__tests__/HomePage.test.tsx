@@ -263,7 +263,7 @@ describe('HomePage', () => {
     const dashboard = await screen.findByTestId('home-dashboard');
     expect(dashboard).toBeInTheDocument();
     expect(dashboard.className).toContain('h-[calc(100vh-5rem)]');
-    expect(dashboard.className).toContain('lg:h-[calc(100vh-2rem)]');
+    expect(dashboard.className).toContain('lg:h-[calc(100vh-5rem)]');
     expect(dashboard.firstElementChild?.className).toContain('min-h-0');
     expect(dashboard.querySelector('.flex-1.flex.min-h-0.overflow-hidden')).toBeTruthy();
     expect(screen.getByTestId('home-dashboard-scroll')).toBeInTheDocument();
@@ -2004,16 +2004,17 @@ describe('HomePage', () => {
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
 
     refreshed = true;
-    act(() => {
-      Object.defineProperty(document, 'visibilityState', {
-        configurable: true,
-        value: 'visible',
+    const visibilityState = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    try {
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
       });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
 
-    expect(await screen.findByRole('button', { name: /NVIDIA/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Apple/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /NVIDIA/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Apple/ })).not.toBeInTheDocument();
+    } finally {
+      visibilityState.mockRestore();
+    }
   });
 
   it('submits a watchlist in multiple chunks and reports the confirmed totals', async () => {

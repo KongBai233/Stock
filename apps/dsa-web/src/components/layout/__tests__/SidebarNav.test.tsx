@@ -152,4 +152,21 @@ describe('SidebarNav', () => {
     fireEvent.click(screen.getByRole('button', { name: '确认退出' }));
     expect(mockLogout).toHaveBeenCalled();
   });
+
+  it('renders horizontal topbar mode with brand link and non-active language toggle', () => {
+    render(
+      <MemoryRouter initialEntries={['/today']}>
+        <SidebarNav variant="topbar" />
+      </MemoryRouter>,
+    );
+
+    const brandLink = screen.getByRole('link', { name: 'DSA' });
+    expect(brandLink).toHaveAttribute('href', '/');
+    const todayLink = screen.getByRole('link', { name: '今日总览' });
+    expect(todayLink).toHaveClass('font-medium');
+
+    const langButton = screen.getByRole('button', { name: /切换界面语言|Switch interface language/ });
+    expect(langButton).not.toHaveClass('bg-[var(--nav-active-bg)]');
+    expect(langButton).not.toHaveClass('border-[var(--nav-active-border)]');
+  });
 });

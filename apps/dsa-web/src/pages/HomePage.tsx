@@ -845,17 +845,24 @@ const HomePage: React.FC = () => {
 
   useEffect(() => {
     const state = location.state as StockAnalysisNavigationState | null;
-    const stockCode = typeof state?.stockCode === 'string' ? state.stockCode.trim() : '';
+    const stateStockCode = typeof state?.stockCode === 'string' ? state.stockCode.trim() : '';
+    const searchParams = new URLSearchParams(location.search);
+    const queryStockCode = (searchParams.get('stock') ?? '').trim();
+    const stockCode = stateStockCode || queryStockCode;
     if (!stockCode) {
       return;
     }
     const stockName = typeof state?.stockName === 'string' ? state.stockName.trim() : '';
     setQuery(stockCode);
-    navigate(location.pathname, { replace: true, state: null });
+    if (stateStockCode || queryStockCode) {
+      searchParams.delete('stock');
+      const nextSearch = searchParams.toString();
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true, state: null });
+    }
     if (state?.autoAnalyze) {
       handleSubmitAnalysis(stockCode, stockName || undefined, 'import', state.skills);
     }
-  }, [handleSubmitAnalysis, location.pathname, location.state, navigate, setQuery]);
+  }, [handleSubmitAnalysis, location.pathname, location.search, location.state, navigate, setQuery]);
 
   const handleAskFollowUp = useCallback(() => {
     if (selectedReport?.meta.id === undefined || selectedReport.meta.reportType === 'market_review') {
@@ -1427,7 +1434,7 @@ const HomePage: React.FC = () => {
   return (
     <div
       data-testid="home-dashboard"
-      className="flex h-[calc(100vh-5rem)] w-full flex-col overflow-hidden md:flex-row sm:h-[calc(100vh-5.5rem)] lg:h-[calc(100vh-2rem)]"
+      className="flex h-[calc(100vh-5rem)] w-full flex-col overflow-hidden md:flex-row sm:h-[calc(100vh-5.5rem)] lg:h-[calc(100vh-5rem)]"
     >
       <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full lg:max-w-6xl mx-auto w-full">
         <header className="relative z-30 flex min-w-0 flex-shrink-0 items-center overflow-visible px-3 py-3 md:px-4 md:py-4">

@@ -87,6 +87,7 @@ _realtime_cache: Dict[str, Any] = {
     'timestamp': 0,
     'ttl': 1200  # 20分钟缓存有效期
 }
+_realtime_cache_lock = threading.Lock()
 
 # ETF 实时行情缓存
 _etf_realtime_cache: Dict[str, Any] = {
@@ -94,6 +95,7 @@ _etf_realtime_cache: Dict[str, Any] = {
     'timestamp': 0,
     'ttl': 1200  # 20分钟缓存有效期
 }
+_etf_realtime_cache_lock = threading.Lock()
 
 # 港股实时行情缓存。stock_hk_spot_em() 返回全市场数据，单次调用成本较高。
 _hk_realtime_cache: Dict[str, Any] = {
@@ -487,11 +489,20 @@ class AkshareFetcher(BaseFetcher):
                 f"AkshareFetcher 不支持美股 {stock_code}，请使用 YfinanceFetcher 获取正确的复权价格"
             )
         elif _is_hk_code(stock_code):
-            return self._fetch_hk_data(stock_code, start_date, end_date)
+            df = self._fetch_hk_data(stock_code, start_date, end_date)
         elif _is_etf_code(stock_code):
-            return self._fetch_etf_data(stock_code, start_date, end_date)
+            df = self._fetch_etf_data(stock_code, start_date, end_date)
         else:
-            return self._fetch_stock_data(stock_code, start_date, end_date)
+            df = self._fetch_stock_data(stock_code, start_date, end_date)
+
+        if df is not None and not df.empty and "history_metadata" not in df.attrs:
+            df.attrs["history_metadata"] = {
+                "adjustment": "qfq",
+                "quality": "available",
+                "upstream_source": "akshare",
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+            }
+        return df
     
     def _fetch_stock_data(self, stock_code: str, start_date: str, end_date: str) -> pd.DataFrame:
         """
@@ -947,6 +958,18 @@ class AkshareFetcher(BaseFetcher):
         elif _is_hk_code(stock_code):
             return self._get_hk_realtime_quote(stock_code)
         elif _is_etf_code(stock_code):
+            if source == "tencent":
+                source_key = "akshare_tencent"
+                if not circuit_breaker.is_available(source_key):
+                    logger.info(f"[熔断] 数据源 {source_key} 处于熔断状态，跳过")
+                    return None
+                return self._get_stock_realtime_quote_tencent(stock_code)
+            elif source == "sina":
+                source_key = "akshare_sina"
+                if not circuit_breaker.is_available(source_key):
+                    logger.info(f"[熔断] 数据源 {source_key} 处于熔断状态，跳过")
+                    return None
+                return self._get_stock_realtime_quote_sina(stock_code)
             source_key = "akshare_etf"
             if not circuit_breaker.is_available(source_key):
                 logger.info(f"[熔断] 数据源 {source_key} 处于熔断状态，跳过")
@@ -978,47 +1001,50 @@ class AkshareFetcher(BaseFetcher):
         source_key = "akshare_em"
         
         try:
-            # 检查缓存
-            current_time = time.time()
-            if (_realtime_cache['data'] is not None and 
-                current_time - _realtime_cache['timestamp'] < _realtime_cache['ttl']):
-                df = _realtime_cache['data']
-                cache_age = int(current_time - _realtime_cache['timestamp'])
-                logger.debug(f"[缓存命中] A股实时行情(东财) - 缓存年龄 {cache_age}s/{_realtime_cache['ttl']}s")
-            else:
-                # 触发全量刷新
-                logger.info(f"[缓存未命中] 触发全量刷新 A股实时行情(东财)")
-                last_error: Optional[Exception] = None
-                df = None
-                for attempt in range(1, 3):
-                    try:
-                        # 防封禁策略
-                        self._set_random_user_agent()
-                        self._enforce_rate_limit()
+            # 检查缓存（加锁防止并发穿透全量接口，且不缓存失败/空结果）
+            with _realtime_cache_lock:
+                current_time = time.time()
+                if (
+                    _realtime_cache['data'] is not None
+                    and not _realtime_cache['data'].empty
+                    and current_time - _realtime_cache['timestamp'] < _realtime_cache['ttl']
+                ):
+                    df = _realtime_cache['data']
+                    cache_age = int(current_time - _realtime_cache['timestamp'])
+                    logger.debug(f"[缓存命中] A股实时行情(东财) - 缓存年龄 {cache_age}s/{_realtime_cache['ttl']}s")
+                else:
+                    logger.info(f"[缓存未命中] 触发全量刷新 A股实时行情(东财)")
+                    last_error: Optional[Exception] = None
+                    df = None
+                    for attempt in range(1, 3):
+                        try:
+                            self._set_random_user_agent()
+                            self._enforce_rate_limit()
 
-                        logger.info(f"[API调用] ak.stock_zh_a_spot_em() 获取A股实时行情... (attempt {attempt}/2)")
-                        import time as _time
-                        api_start = _time.time()
+                            logger.info(f"[API调用] ak.stock_zh_a_spot_em() 获取A股实时行情... (attempt {attempt}/2)")
+                            import time as _time
+                            api_start = _time.time()
 
-                        df = ak.stock_zh_a_spot_em()
+                            df = ak.stock_zh_a_spot_em()
 
-                        api_elapsed = _time.time() - api_start
-                        logger.info(f"[API返回] ak.stock_zh_a_spot_em 成功: 返回 {len(df)} 只股票, 耗时 {api_elapsed:.2f}s")
-                        circuit_breaker.record_success(source_key)
-                        break
-                    except Exception as e:
-                        last_error = e
-                        logger.info(f"[API错误] ak.stock_zh_a_spot_em 获取失败 (attempt {attempt}/2): {e}")
-                        time.sleep(min(2 ** attempt, 5))
+                            api_elapsed = _time.time() - api_start
+                            logger.info(f"[API返回] ak.stock_zh_a_spot_em 成功: 返回 {len(df)} 只股票, 耗时 {api_elapsed:.2f}s")
+                            circuit_breaker.record_success(source_key)
+                            break
+                        except Exception as e:
+                            last_error = e
+                            logger.info(f"[API错误] ak.stock_zh_a_spot_em 获取失败 (attempt {attempt}/2): {e}")
+                            time.sleep(min(2 ** attempt, 5))
 
-                # 更新缓存：成功缓存数据；失败也缓存空数据，避免同一轮任务对同一接口反复请求
-                if df is None:
-                    logger.info(f"[API错误] ak.stock_zh_a_spot_em 最终失败: {last_error}")
-                    circuit_breaker.record_failure(source_key, str(last_error))
-                    df = pd.DataFrame()
-                _realtime_cache['data'] = df
-                _realtime_cache['timestamp'] = current_time
-                logger.info(f"[缓存更新] A股实时行情(东财) 缓存已刷新，TTL={_realtime_cache['ttl']}s")
+                    if df is None or df.empty:
+                        if last_error is not None:
+                            logger.info(f"[API错误] ak.stock_zh_a_spot_em 最终失败: {last_error}")
+                            circuit_breaker.record_failure(source_key, str(last_error))
+                        df = pd.DataFrame()
+                    else:
+                        _realtime_cache['data'] = df
+                        _realtime_cache['timestamp'] = time.time()
+                        logger.info(f"[缓存更新] A股实时行情(东财) 缓存已刷新，TTL={_realtime_cache['ttl']}s")
 
             if df is None or df.empty:
                 logger.info(f"[实时行情] A股实时行情数据为空，跳过 {stock_code}")
@@ -1179,10 +1205,24 @@ class AkshareFetcher(BaseFetcher):
                 change_amount = price - pre_close
                 change_pct = (change_amount / pre_close) * 100
             
+            provider_timestamp = None
+            if len(fields) > 31 and fields[30].strip() and fields[31].strip():
+                try:
+                    sina_dt = datetime.strptime(
+                        f"{fields[30].strip()} {fields[31].strip()}",
+                        "%Y-%m-%d %H:%M:%S",
+                    )
+                    provider_timestamp = sina_dt.replace(
+                        tzinfo=timezone(timedelta(hours=8))
+                    ).isoformat()
+                except ValueError:
+                    provider_timestamp = None
+
             quote = UnifiedRealtimeQuote(
                 code=stock_code,
                 name=fields[0],
                 source=RealtimeSource.AKSHARE_SINA,
+                provider_timestamp=provider_timestamp,
                 price=price,
                 change_pct=change_pct,
                 change_amount=change_amount,
@@ -1355,18 +1395,19 @@ class AkshareFetcher(BaseFetcher):
             # 使用 realtime_types.py 中的统一转换函数
             amount = safe_float(fields[37]) if is_hk else _parse_tencent_amount(fields)
             local_tz = timezone(timedelta(hours=8))
-            timestamp_format = "%Y/%m/%d %H:%M:%S" if is_hk else "%Y%m%d%H%M%S"
-            try:
-                provider_timestamp = datetime.strptime(fields[30], timestamp_format)
-            except ValueError:
-                provider_timestamp = None
+            provider_timestamp = self._parse_tencent_provider_timestamp(
+                fields[30] if len(fields) > 30 else "",
+                is_hk=is_hk,
+            )
             quote = UnifiedRealtimeQuote(
                 code=stock_code,
                 name=fields[1] if len(fields) > 1 else "",
                 source=RealtimeSource.TENCENT,
                 fetched_at=datetime.now(timezone.utc).isoformat() if market is not None else None,
-                provider_timestamp=(provider_timestamp.replace(tzinfo=local_tz).isoformat()
-                                    if market is not None and provider_timestamp is not None else None),
+                provider_timestamp=(
+                    provider_timestamp.replace(tzinfo=local_tz).isoformat()
+                    if provider_timestamp is not None else None
+                ),
                 bid=safe_float(fields[9]) if market is not None else None,
                 ask=safe_float(fields[19]) if market is not None else None,
                 limit_up=safe_float(fields[47]) if market == "cn" and len(fields) > 47 else None,
@@ -1413,6 +1454,146 @@ class AkshareFetcher(BaseFetcher):
             circuit_breaker.record_failure(source_key, failure_message)
             return None
     
+    @staticmethod
+    def _parse_tencent_provider_timestamp(raw_ts: str, *, is_hk: bool = False) -> Optional[datetime]:
+        """Parse Tencent quote timestamp field (fields[30]) into naive local datetime."""
+        ts = (raw_ts or "").strip()
+        if not ts:
+            return None
+        formats = ("%Y/%m/%d %H:%M:%S", "%Y%m%d%H%M%S") if is_hk else ("%Y%m%d%H%M%S", "%Y/%m/%d %H:%M:%S")
+        for fmt in formats:
+            try:
+                return datetime.strptime(ts, fmt)
+            except ValueError:
+                continue
+        return None
+
+    def get_realtime_quotes_batch(self, stock_codes: List[str]) -> Dict[str, UnifiedRealtimeQuote]:
+        """Batch fetch A-share / ETF / HK realtime quotes in a single Tencent HTTP call."""
+        if not stock_codes:
+            return {}
+
+        circuit_breaker = get_realtime_circuit_breaker()
+        source_key = "akshare_tencent"
+        if not circuit_breaker.is_available(source_key):
+            logger.info(f"[熔断] 数据源 {source_key} 处于熔断状态，跳过批量行情")
+            return {}
+
+        symbol_entries: List[Tuple[str, str, bool]] = []
+        seen_symbols: Dict[str, List[Tuple[str, bool]]] = {}
+        for raw_code in stock_codes:
+            code = str(raw_code).strip()
+            if not code or _is_us_code(code):
+                continue
+            if _is_hk_code(code):
+                clean = code.lower()
+                if clean.endswith(".hk"):
+                    clean = clean[:-3]
+                if clean.startswith("hk"):
+                    clean = clean[2:]
+                symbol = f"hk{clean.zfill(5)}"
+                is_hk = True
+            else:
+                normalized = code.split(".")[0].strip()
+                if not (normalized.isdigit() and len(normalized) == 6):
+                    continue
+                symbol = _to_sina_tx_symbol(normalized)
+                is_hk = False
+            if symbol not in seen_symbols:
+                seen_symbols[symbol] = []
+                symbol_entries.append((symbol, code, is_hk))
+            seen_symbols[symbol].append((raw_code, is_hk))
+
+        if not symbol_entries:
+            return {}
+
+        symbols_param = ",".join(sym for sym, _, _ in symbol_entries)
+        url = f"https://{TENCENT_REALTIME_ENDPOINT}={symbols_param}"
+        api_start = time.time()
+        try:
+            headers = {
+                'Referer': 'http://finance.qq.com',
+                'User-Agent': random.choice(USER_AGENTS),
+            }
+            logger.info(
+                f"[API调用] 腾讯财经批量接口获取 {len(symbol_entries)} 只标的实时行情: endpoint={TENCENT_REALTIME_ENDPOINT}"
+            )
+            response = requests.get(url, headers=headers, timeout=10)
+            response.encoding = 'gbk'
+            api_elapsed = time.time() - api_start
+            if response.status_code != 200:
+                circuit_breaker.record_failure(source_key, f"batch HTTP {response.status_code}")
+                logger.info(f"[API错误] 腾讯批量行情 HTTP {response.status_code} (elapsed={api_elapsed:.2f}s)")
+                return {}
+
+            local_tz = timezone(timedelta(hours=8))
+            results: Dict[str, UnifiedRealtimeQuote] = {}
+            for line in response.text.splitlines():
+                line = line.strip()
+                if not line or '="' not in line:
+                    continue
+                data_start = line.find('="')
+                prefix = line[:data_start].strip()
+                if not prefix.startswith("v_"):
+                    continue
+                symbol = prefix[2:]
+                if symbol not in seen_symbols:
+                    continue
+                data_end = line.rfind('"')
+                if data_end <= data_start + 2:
+                    continue
+                fields = line[data_start + 2:data_end].split('~')
+                if len(fields) < 35:
+                    continue
+                price = safe_float(fields[3])
+                if price is None or price <= 0:
+                    continue
+
+                for orig_code, is_hk in seen_symbols[symbol]:
+                    provider_dt = self._parse_tencent_provider_timestamp(
+                        fields[30] if len(fields) > 30 else "",
+                        is_hk=is_hk,
+                    )
+                    amount = safe_float(fields[37]) if is_hk else _parse_tencent_amount(fields)
+                    quote = UnifiedRealtimeQuote(
+                        code=orig_code,
+                        name=fields[1] if len(fields) > 1 else "",
+                        source=RealtimeSource.TENCENT,
+                        provider_timestamp=(
+                            provider_dt.replace(tzinfo=local_tz).isoformat()
+                            if provider_dt is not None else None
+                        ),
+                        price=price,
+                        change_pct=safe_float(fields[32]),
+                        change_amount=safe_float(fields[31]) if len(fields) > 31 else None,
+                        volume=safe_int(fields[6]) if is_hk else _normalize_tencent_volume(fields),
+                        amount=amount,
+                        open_price=safe_float(fields[5]),
+                        high=safe_float(fields[33]) if len(fields) > 33 else None,
+                        low=safe_float(fields[34]) if len(fields) > 34 else None,
+                        pre_close=safe_float(fields[4]),
+                        turnover_rate=safe_float(fields[38]) if not is_hk else None,
+                        amplitude=safe_float(fields[43]) if len(fields) > 43 else None,
+                        volume_ratio=safe_float(fields[49]) if not is_hk and len(fields) > 49 else None,
+                        pe_ratio=safe_float(fields[39]) if len(fields) > 39 else None,
+                        pb_ratio=safe_float(fields[46]) if len(fields) > 46 else None,
+                        circ_mv=safe_float(fields[44]) * 100000000 if len(fields) > 44 and fields[44] else None,
+                        total_mv=safe_float(fields[45]) * 100000000 if len(fields) > 45 and fields[45] else None,
+                    )
+                    results[orig_code] = quote
+
+            if results:
+                circuit_breaker.record_success(source_key)
+                logger.info(
+                    f"[批量行情-腾讯] 成功解析 {len(results)}/{len(symbol_entries)} 只标的, elapsed={api_elapsed:.2f}s"
+                )
+            return results
+        except Exception as e:
+            api_elapsed = time.time() - api_start
+            logger.info(f"[API错误] 腾讯批量行情获取失败 (elapsed={api_elapsed:.2f}s): {e}")
+            circuit_breaker.record_failure(source_key, str(e))
+            return {}
+
     def _get_etf_realtime_quote(self, stock_code: str) -> Optional[UnifiedRealtimeQuote]:
         """
         获取 ETF 基金实时行情数据
@@ -1431,42 +1612,47 @@ class AkshareFetcher(BaseFetcher):
         source_key = "akshare_etf"
         
         try:
-            # 检查缓存
-            current_time = time.time()
-            if (_etf_realtime_cache['data'] is not None and 
-                current_time - _etf_realtime_cache['timestamp'] < _etf_realtime_cache['ttl']):
-                df = _etf_realtime_cache['data']
-                logger.debug(f"[缓存命中] 使用缓存的ETF实时行情数据")
-            else:
-                last_error: Optional[Exception] = None
-                df = None
-                for attempt in range(1, 3):
-                    try:
-                        # 防封禁策略
-                        self._set_random_user_agent()
-                        self._enforce_rate_limit()
+            # 检查缓存（加锁防止并发穿透全量接口，且不缓存失败/空结果）
+            with _etf_realtime_cache_lock:
+                current_time = time.time()
+                if (
+                    _etf_realtime_cache['data'] is not None
+                    and not _etf_realtime_cache['data'].empty
+                    and current_time - _etf_realtime_cache['timestamp'] < _etf_realtime_cache['ttl']
+                ):
+                    df = _etf_realtime_cache['data']
+                    logger.debug(f"[缓存命中] 使用缓存的ETF实时行情数据")
+                else:
+                    last_error: Optional[Exception] = None
+                    df = None
+                    for attempt in range(1, 3):
+                        try:
+                            self._set_random_user_agent()
+                            self._enforce_rate_limit()
 
-                        logger.info(f"[API调用] ak.fund_etf_spot_em() 获取ETF实时行情... (attempt {attempt}/2)")
-                        import time as _time
-                        api_start = _time.time()
+                            logger.info(f"[API调用] ak.fund_etf_spot_em() 获取ETF实时行情... (attempt {attempt}/2)")
+                            import time as _time
+                            api_start = _time.time()
 
-                        df = ak.fund_etf_spot_em()
+                            df = ak.fund_etf_spot_em()
 
-                        api_elapsed = _time.time() - api_start
-                        logger.info(f"[API返回] ak.fund_etf_spot_em 成功: 返回 {len(df)} 只ETF, 耗时 {api_elapsed:.2f}s")
-                        circuit_breaker.record_success(source_key)
-                        break
-                    except Exception as e:
-                        last_error = e
-                        logger.info(f"[API错误] ak.fund_etf_spot_em 获取失败 (attempt {attempt}/2): {e}")
-                        time.sleep(min(2 ** attempt, 5))
+                            api_elapsed = _time.time() - api_start
+                            logger.info(f"[API返回] ak.fund_etf_spot_em 成功: 返回 {len(df)} 只ETF, 耗时 {api_elapsed:.2f}s")
+                            circuit_breaker.record_success(source_key)
+                            break
+                        except Exception as e:
+                            last_error = e
+                            logger.info(f"[API错误] ak.fund_etf_spot_em 获取失败 (attempt {attempt}/2): {e}")
+                            time.sleep(min(2 ** attempt, 5))
 
-                if df is None:
-                    logger.info(f"[API错误] ak.fund_etf_spot_em 最终失败: {last_error}")
-                    circuit_breaker.record_failure(source_key, str(last_error))
-                    df = pd.DataFrame()
-                _etf_realtime_cache['data'] = df
-                _etf_realtime_cache['timestamp'] = current_time
+                    if df is None or df.empty:
+                        if last_error is not None:
+                            logger.info(f"[API错误] ak.fund_etf_spot_em 最终失败: {last_error}")
+                            circuit_breaker.record_failure(source_key, str(last_error))
+                        df = pd.DataFrame()
+                    else:
+                        _etf_realtime_cache['data'] = df
+                        _etf_realtime_cache['timestamp'] = time.time()
 
             if df is None or df.empty:
                 logger.info(f"[实时行情] ETF实时行情数据为空，跳过 {stock_code}")

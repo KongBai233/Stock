@@ -36,6 +36,45 @@ const AppContent: React.FC = () => {
     useAgentChatStore.getState().setCurrentRoute(location.pathname);
   }, [location.pathname]);
 
+  useEffect(() => {
+    const pathname = location.pathname;
+    let pageTitle: string;
+    const securityMatch = pathname.match(/^\/securities\/[^/]+\/([^/]+)/);
+
+    if (pathname === '/') {
+      pageTitle = t('layout.route.home.title');
+    } else if (pathname.startsWith('/today')) {
+      pageTitle = t('layout.nav.today');
+    } else if (pathname.startsWith('/chat')) {
+      pageTitle = t('layout.route.chat.title');
+    } else if (pathname.startsWith('/screening')) {
+      pageTitle = t('layout.route.screening.title');
+    } else if (pathname.startsWith('/portfolio')) {
+      pageTitle = t('layout.route.portfolio.title');
+    } else if (pathname.startsWith('/decision-signals')) {
+      pageTitle = t('layout.route.decisionSignals.title');
+    } else if (pathname.startsWith('/paper-trading')) {
+      pageTitle = t('layout.nav.paperTrading');
+    } else if (pathname.startsWith('/backtest')) {
+      pageTitle = t('layout.route.backtest.title');
+    } else if (pathname.startsWith('/alerts')) {
+      pageTitle = t('layout.route.alerts.title');
+    } else if (pathname.startsWith('/usage')) {
+      pageTitle = t('layout.route.usage.title');
+    } else if (pathname.startsWith('/settings')) {
+      pageTitle = t('layout.route.settings.title');
+    } else if (securityMatch) {
+      const symbol = decodeURIComponent(securityMatch[1]);
+      pageTitle = `${symbol} · ${t('layout.route.security.title')}`;
+    } else if (pathname.startsWith('/login')) {
+      pageTitle = t('layout.route.login.title');
+    } else {
+      pageTitle = t('layout.route.notFound.title');
+    }
+
+    document.title = `${pageTitle} - DSA`;
+  }, [location.pathname, t]);
+
   if (isLoading) {
     return <PageLoadingFallback />;
   }

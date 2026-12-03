@@ -49,6 +49,15 @@ export type StockQuote = {
   source?: string | null;
 };
 
+const toStockQuote = (data: RawQuote): StockQuote => ({
+  stockName: data.stock_name,
+  price: data.current_price,
+  changePercent: data.change_percent,
+  providerTimestamp: data.provider_timestamp,
+  isStale: data.is_stale,
+  source: data.source,
+});
+
 type RawHistory = {
   stock_code: string; stock_name?: string | null; period: string;
   data: Array<{ date: string; open: number; high: number; low: number; close: number; volume?: number | null; amount?: number | null; change_percent?: number | null }>;
@@ -69,9 +78,32 @@ export const stocksApi = {
   },
   async quote(code: string, signal?: AbortSignal): Promise<StockQuote> {
     const { data } = await apiClient.get<RawQuote>(`/api/v1/stocks/${encodeURIComponent(code)}/quote`, { signal });
+    return toStockQuote(data);
+  },
+  async quotesBatch(
+    codes: string[],
+    options?: { forceRefresh?: boolean; signal?: AbortSignal },
+  ): Promise<{ quotes: Record<string, StockQuote>; errors: Record<string, string> }> {
+    const { data } = await apiClient.post<{
+      quotes?: Record<string, RawQuote>;
+      errors?: Record<string, string>;
+    }>(
+      '/api/v1/stocks/quotes/batch',
+      {
+        stock_codes: codes,
+        force_refresh: Boolean(options?.forceRefresh),
+      },
+      { signal: options?.signal },
+    );
+    const quotes: Record<string, StockQuote> = {};
+    for (const [code, raw] of Object.entries(data?.quotes ?? {})) {
+      if (raw) {
+        quotes[code] = toStockQuote(raw);
+      }
+    }
     return {
-      stockName: data.stock_name, price: data.current_price, changePercent: data.change_percent,
-      providerTimestamp: data.provider_timestamp, isStale: data.is_stale, source: data.source,
+      quotes,
+      errors: data?.errors ?? {},
     };
   },
   async dailyHistory(code: string, days = 30): Promise<DailyHistory> {
