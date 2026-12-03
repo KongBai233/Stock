@@ -1,276 +1,248 @@
 <div align="center">
 
-# 📈 股票智能分析系统
+# 📈 Stock · A 股 / 港股 AI 看盘与决策工作台
 
-[![GitHub stars](https://img.shields.io/github/stars/ZhuLinsen/daily_stock_analysis?style=social)](https://github.com/ZhuLinsen/daily_stock_analysis/stargazers)
-[![CI](https://github.com/ZhuLinsen/daily_stock_analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/ZhuLinsen/daily_stock_analysis/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/KongBai233/Stock/actions/workflows/ci.yml/badge.svg)](https://github.com/KongBai233/Stock/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-Ready-2088FF?logo=github-actions&logoColor=white)](https://github.com/features/actions)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/zhulinsen/daily_stock_analysis)
+[![Node.js 20+](https://img.shields.io/badge/node-20%2B-5FA04E.svg)](https://nodejs.org/)
 
-<p align="center">
-  <img src="https://trendshift.io/api/badge/trendshift/repositories/18527/daily?language=Python" alt="#1 Python Repository Of The Day | Trendshift" width="250" height="55"/>&nbsp;<a href="https://hellogithub.com/repository/ZhuLinsen/daily_stock_analysis" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=6daa16e405ce46ed97b4a57706aeb29f&claim_uid=pfiJMqhR9uvDGlT&theme=neutral" alt="Featured｜HelloGitHub" width="230" /></a>
-</p>
+> 面向 A 股 / 港股自选股的实时看盘与 AI 决策工作台：今日总览看盘台、个股技术工作台、热点题材联动、策略问股、模拟盘与告警闭环。
 
-> 🤖 基于 AI 大模型的 A股/港股/美股/日股/韩股/台股自选股智能分析系统，每日自动分析并推送「决策仪表盘」到企业微信/飞书/Telegram/Discord/Slack/邮箱
-
-[**产品预览**](#-产品预览) · [**功能特性**](#-功能特性) · [**快速开始**](#-快速开始) · [**推送效果**](#-推送效果) · [**文档中心**](docs/INDEX.md) · [**完整指南**](docs/full-guide.md)
-
-简体中文 | [English](docs/README_EN.md) | [繁體中文](docs/README_CHT.md)
+[**快速开始**](#-快速开始) · [**功能模块**](#-功能模块) · [**核心配置**](#-核心配置) · [**目录结构**](#-目录结构) · [**文档**](#-文档) · [**致谢与开源协议**](#-致谢与开源协议)
 
 </div>
 
-## 💖 赞助商 (Sponsors)
-<div align="center">
-  <p align="center">
-    <a href="https://open.anspire.cn/dsa?share_code=QFBC0FYC" target="_blank"><img src="./docs/assets/anspire.png" alt="Anspire Open 一站式模型和搜索服务" width="300" height="141" style="width: 300px; height: 141px; object-fit: contain;"></a>
-    <a href="https://serpapi.com/baidu-search-api?utm_source=github_daily_stock_analysis" target="_blank"><img src="./docs/assets/serpapi_banner_zh.png" alt="轻松抓取搜索引擎上的实时金融新闻数据 - SerpApi" width="300" height="141" style="width: 300px; height: 141px; object-fit: contain;"></a>
-  </p>
-</div>
+---
 
+## 📖 项目简介
 
-## 🖥️ 产品预览
+Stock 是一套本地优先的股票分析与看盘系统：后端为 FastAPI（Python 3.10+），前端为 React 19 + Vite + Tailwind 的 Web 工作台，另提供 Electron 桌面端（`apps/dsa-desktop`）。
 
-<p align="center">
-  <img src="docs/assets/readme_workspace_tour_20260510.gif" alt="DSA Web 工作台演示" width="720">
-</p>
+它解决三件事：
 
-## ✨ 功能特性
+1. **看得清** —— 今日总览把 A 股 / 港股自选股按分组铺开，实时行情、涨跌幅、盘面涨跌家数、持仓与告警状态一屏可见；点进个股工作台即可查看日 K、均线、成交量、RSI、MACD 等技术指标。
+2. **想得清** —— 接入任意大模型后，可对自选股做批量 AI 分析与决策分析、Agent 多轮策略问股，并在「AI 建议」页沉淀可跟踪的决策信号。
+3. **做得住** —— 提供模拟盘下单、策略回测、告警规则与通知推送，以及用量统计与系统设置，形成「选股 → 分析 → 模拟 → 告警」的完整闭环。
 
-| 能力 | 覆盖内容 |
-|------|------|
-| AI 决策报告 | 核心结论、评分、趋势、买卖点位、风险警报、催化因素、操作检查清单 |
-| 多市场数据聚合 | 覆盖 A股、港股、美股、日股、韩股、台股和 ETF，支持行情、K 线、技术指标、新闻、公告、基本面与报告辅助数据；不同市场的数据源和能力边界见 [市场支持边界](docs/market-support.md) |
-| Web / 桌面工作台 | 手动分析、任务进度、历史报告、完整 Markdown、回测、持仓、配置管理、浅色 / 深色主题 |
-| Agent 策略问股 | 多轮追问，支持均线、缠论、波浪、趋势、热点、事件、成长、预期等 15 种内置策略，覆盖 Web/Bot/API |
-| 智能导入与补全 | 图片、CSV/Excel、剪贴板导入；股票代码/名称/拼音/别名补全 |
-| 自动化与推送 | GitHub Actions、Docker、本地定时任务、FastAPI 服务和企业微信/飞书/Telegram/Discord/Slack/邮件推送 |
+> 本项目基于开源项目 [ZhuLinsen/daily_stock_analysis](https://github.com/ZhuLinsen/daily_stock_analysis)（MIT License）二次定制与功能扩展，详见文末[致谢与开源协议](#-致谢与开源协议)。
 
-> 功能细节、字段契约、基本面 P0 超时语义、交易纪律、数据源优先级、Web/API 行为请看 [完整配置与部署指南](docs/full-guide.md)。
+---
 
-### 技术栈与数据来源
+## ✨ 功能模块
 
-| 类型 | 支持 |
-|------|------|
-| AI 模型 | [Anspire](https://open.anspire.cn/dsa?share_code=QFBC0FYC)、[AIHubMix](https://inferera.com/?aff=CfMq)、Gemini、OpenAI 兼容、DeepSeek、通义千问、Claude、Ollama 本地模型等 |
-| 行情数据 | [TickFlow](https://tickflow.org/auth/register?ref=WDSGSPS5XC)、AkShare、Tushare、Pytdx、Baostock、YFinance、Longbridge |
-| 新闻搜索 | [Anspire](https://open.anspire.cn/dsa/?share_code=QFBC0FYC)、[SerpAPI](https://serpapi.com/baidu-search-api?utm_source=github_daily_stock_analysis)、[Tavily](https://tavily.com/)、[Bocha](https://open.bocha.cn/)、[Brave](https://brave.com/search/api/)、[MiniMax](https://platform.minimaxi.com/)、SearXNG |
-| 社交舆情 | [Stock Sentiment API](https://api.adanos.org/docs)（Reddit / X / Polymarket，仅美股，可选） |
+### 1. 顶部通栏导航与今日总览看盘台（`/today`）
 
-> 项目默认内置 AkShare、Baostock、YFinance 等免费行情源，可零配置运行；免费源受上游限流、接口变动和网络波动影响，稳定性不保证。长期定时、批量分析或更稳定行情建议配置 TickFlow、Tushare、Longbridge 等 token 型数据源，适用市场、Actions 映射和 fallback 规则见 [数据源配置](docs/full-guide.md#数据源配置)。
+- **全宽吸顶分组导航**：桌面端为 11 个入口横向排列并以分隔线分成 3 组，移动端切换为紧凑顶栏 + 左侧抽屉。
+- **顶部紧凑状态栏**：CN / HK 交易时段、优先事项、实盘投资组合、生效告警、模拟盘概览。
+- **自选分组看盘**：A 股与港股分组列表，红涨绿跌徽章、盘面涨跌家数与领涨领跌标的，支持即时搜索、分组筛选、表头排序。
+- **持仓联动**：实盘 / 模拟盘持仓徽章（含数量与浮动盈亏百分比），并提供「仅看持仓」一键筛选。
+- **页内快捷操作**：内联表单添加自选（6 位 A 股 / ETF 或 5 位港股代码，可填分组与备注），按分组发起批量 AI 分析（提交前有确认步骤）。
+- **盘中自动刷新**：行情自动刷新间隔可选 `关闭 / 30 秒 / 60 秒`（默认关闭，浏览器本地记住选择），仅在交易时段且页面可见时静默轮询；盘后 / 休市自动暂停并提示「盘后已暂停」。
+
+### 2. 批量行情与真实时效 / 复权口径
+
+- `POST /api/v1/stocks/quotes/batch`：批量行情接口，单次最多 50 只、自动去重并保持顺序，**单只失败不阻断整批返回**。
+- A 股与场内 ETF 走腾讯 / 新浪直连取数，服务端带 25 秒内存缓存与防击穿锁，避免自选较多时整页等待。
+- 行情时间取数据源真实上报时间并按**东八区**展示；基于交易所交易日历区分盘中 / 盘后判断行情是否过期，无可靠时间戳时明确显示「时效未知」。
+- 日线的复权口径（前复权 / 不复权等）透明展示在界面上，数据源切换时口径随实际参数变化，不做美化。
+
+### 3. 个股工作台（`/securities/:market/:symbol`）
+
+- **图表**：日 K 线叠加 MA5 / MA10 / MA20 / MA60 均线，副图提供成交量、RSI 14、MACD(12, 26, 9)，区间支持近 30 / 60 / 120 日与全部切换。
+- **辅助信息**：多模型共识结论、关联新闻、持仓与风险提示。
+- **跨页联动**：头部可直达「AI 问股」（自动带出标的与名称）、「首页分析」（预填代码但不自动触发扣费）、「模拟盘下单」（自动展开新建提案）。
+- **告警**：工作台内可原地一键新建告警规则（价格突破 / 涨跌幅、方向、阈值默认带入参考价），并查看该标的生效中的规则与最近触发记录。
+
+### 4. A 股热点联动与 Sequoia-X 策略候选复盘（`/screening`）
+
+- **热点题材**：展示最多 5 个 A 股热点，支持同交易日同来源快照的**热度变化对比**。
+- **自选命中与放量异动**：题材详情可筛选自选命中标的与量比 ≥ 2 的放量异动标的。
+- **采样策略**：总览页支持原地手动刷新，也可开启「盘中自动采样」（默认关闭，开启后仅在 A 股交易时段且页面可见时每 5 分钟抓取一次可比快照，盘后暂停采样、不发起外网请求）。
+- **Sequoia-X 候选**：支持导入收盘后导出的 CSV（自动去重）、查看入选理由、忽略 / 恢复、加入自选，并基于已保存日线做 1 / 3 / 5 个交易日涨跌幅复盘。
+
+### 5. AI 决策分析、策略问股与完整工作流
+
+| 页面 | 路由 | 用途 |
+|------|------|------|
+| 决策仪表盘 | `/` | 手动分析自选股，查看评分、趋势、买卖点位、风险警报与催化因素 |
+| 策略问股 | `/chat` | Agent 多轮追问，支持均线、缠论、波浪、趋势、热点、事件等内置策略 |
+| 投资组合与风险 | `/portfolio` | 实盘持仓、成本与浮动盈亏、组合风险暴露 |
+| AI 建议 | `/decision-signals` | 决策信号建议池与后验跟踪 |
+| 模拟盘 | `/paper-trading` | 模拟下单、持仓跟踪与收益统计 |
+| 回测 | `/backtest` | 策略回测与结果对比 |
+| 告警中心 | `/alerts` | 告警规则管理、触发记录与通知结果 |
+| 用量统计 | `/usage` | Token 用量与成本统计 |
+| 系统设置 | `/settings` | 模型、通知、数据源、选股等配置 |
+
+---
 
 ## 🚀 快速开始
 
-### 方式一：[GitHub Actions（推荐）](https://www.bilibili.com/video/BV11FEb66EXG/)
+### 方式一：Windows 本地运行（免 Docker，推荐日常使用）
 
-> 5 分钟完成部署，零成本，无需服务器。
+```powershell
+# 1. 克隆仓库
+git clone https://github.com/KongBai233/Stock.git
+cd Stock
 
-
-#### 1. Fork 本仓库
-
-点击右上角 `Fork` 按钮（顺便点个 Star⭐ 支持一下）
-
-#### 2. 配置 Secrets
-
-`Settings` → `Secrets and variables` → `Actions` → `New repository secret`
-
-**AI 模型配置（至少配置一个）**
-
-默认先选一个模型服务商并填写 API Key；需要多模型、图片识别、本地模型或高级路由时，再参考 [LLM 配置指南](docs/LLM_CONFIG_GUIDE.md)。
-
-| Secret 名称 | 说明 | 必填 |
-|------------|------|:----:|
-| `ANSPIRE_API_KEYS` | [Anspire](https://open.anspire.cn/dsa?share_code=QFBC0FYC) API Key，一Key同时启用全球热门大模型和联网搜索，本项目新用户提供30元等额的免费额度（GLM5.2、GPT等模型特惠中） | **推荐** |
-| `AIHUBMIX_KEY` | [AIHubMix](https://inferera.com/?aff=CfMq) API Key，一Key切换使用全系模型，无需科学上网，本项目可享 10% 优惠 | **推荐** |
-| `GEMINI_API_KEY` | Google Gemini API Key | 可选 |
-| `ANTHROPIC_API_KEY` | Anthropic Claude API Key | 可选 |
-| `OPENAI_API_KEY` | OpenAI 兼容 API Key（支持 DeepSeek、通义千问等） | 可选 |
-| `OPENAI_BASE_URL` / `OPENAI_MODEL` | 使用 OpenAI 兼容服务时填写 | 可选 |
-
-> Ollama 更适合本地 / Docker 部署，GitHub Actions 推荐使用云端 API。
-
-**通知渠道配置（至少配置一个）**
-
-| Secret 名称 | 说明 |
-|------------|------|
-| `WECHAT_WEBHOOK_URL` | 企业微信机器人 |
-| `FEISHU_WEBHOOK_URL` | 飞书机器人 |
-| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | Telegram |
-| `DISCORD_WEBHOOK_URL` | Discord Webhook |
-| `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID` | Slack Bot |
-| `EMAIL_SENDER` + `EMAIL_PASSWORD` | 邮件推送 |
-
-更多渠道、签名校验、分组邮件、Markdown 转图片等配置见 [通知渠道详细配置](docs/full-guide.md#通知渠道详细配置)。
-
-**自选股配置（必填）**
-
-| Secret 名称 | 说明 | 必填 |
-|------------|------|:----:|
-| `STOCK_LIST` | 自选股代码，如 `600519,hk00700,AAPL,7203.T,005930.KS,2330.TW` | ✅ |
-
-**新闻源配置（推荐）**
-
-新闻源会显著影响舆情、公告、事件和催化因素质量，建议至少配置一个搜索服务。
-
-| Secret 名称 | 说明 | 必填 |
-|------------|------|:----:|
-| `ANSPIRE_API_KEYS` | [Anspire AI Search](https://open.anspire.cn/dsa?share_code=QFBC0FYC)：汇聚全球舆情信息，适配A股、美股、港股等新闻和舆情检索；同一Key可复用大模型服务，本项目新用户提供免费30元等额的免费点数 | **推荐** |
-| `SERPAPI_API_KEYS` | [SerpAPI](https://serpapi.com/baidu-search-api?utm_source=github_daily_stock_analysis)：搜索引擎结果补强，适合实时金融新闻 | **推荐** |
-| `TAVILY_API_KEYS` | [Tavily](https://tavily.com/)：通用新闻搜索 API | 可选 |
-| `BOCHA_API_KEYS` | [博查搜索](https://open.bocha.cn/)：中文搜索优化，支持 AI 摘要 | 可选 |
-| `BRAVE_API_KEYS` | [Brave Search](https://brave.com/search/api/)：隐私优先，美股资讯补强 | 可选 |
-| `MINIMAX_API_KEYS` | [MiniMax](https://platform.minimaxi.com/)：结构化搜索结果 | 可选 |
-| `SEARXNG_BASE_URLS` | SearXNG 自建实例：无配额兜底，适合私有部署 | 可选 |
-
-更多搜索源、社交舆情和降级规则见 [搜索服务配置](docs/full-guide.md#搜索服务配置)。
-
-**行情数据源配置（可选）**
-
-> 默认使用 AkShare、Baostock、YFinance 等免费数据源，日志中"未配置"的提示不影响运行。
-> 如需更稳定的行情，可按市场配置以下 Secret：
-
-| Secret 名称 | 适用市场 | 说明 |
-|------------|:--------:|------|
-| `TUSHARE_TOKEN` | A 股 | 提升历史行情稳定性 |
-| `LONGBRIDGE_OAUTH_CLIENT_ID` + `LONGBRIDGE_OAUTH_TOKEN_CACHE_B64` | 港股/美股 | 补齐量比、换手率、PE 等字段 |
-
-> 详见 [数据源配置](docs/full-guide.md#数据源配置)。
-
-#### 3. 启用 Actions
-
-`Actions` 标签 → `I understand my workflows, go ahead and enable them`
-
-#### 4. 手动测试
-
-`Actions` → `每日股票分析` → `Run workflow` → `Run workflow`
-
-#### 完成
-
-默认每个**工作日 18:00（北京时间）**自动执行，也可手动触发。默认非交易日（含 A/H/US 节假日）不执行；强制运行、交易日检查、断点续传等规则见 [完整指南](docs/full-guide.md#定时任务配置)。
-
-### 方式二：[客户端配置教程](https://www.bilibili.com/video/BV11FEb66Eyr/) / 本地运行 / Docker 部署
-
-```bash
-# 克隆项目
-git clone https://github.com/ZhuLinsen/daily_stock_analysis.git && cd daily_stock_analysis
-
-# 安装依赖
+# 2. 创建虚拟环境并安装依赖
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 
-# 配置环境变量
-cp .env.example .env && vim .env
+# 3. 准备环境变量（至少填写模型 API Key 与自选股列表）
+copy .env.example .env
+notepad .env
 
-# 运行分析
-python main.py
+# 4. 首次构建前端（构建产物输出到仓库根目录 static/）
+cd apps\dsa-web
+npm install
+npm run build
+cd ..\..
 ```
 
-常用命令：
+然后启动服务：
 
-```bash
-python main.py --debug
-python main.py --dry-run
-python main.py --stocks 600519,hk00700,AAPL,2330.TW
-python main.py --market-review
-python main.py --schedule
-python main.py --serve-only
+```powershell
+.\.venv\Scripts\python.exe main.py --serve-only --host 127.0.0.1 --port 8000
 ```
 
-> Docker 部署、定时任务、云服务器访问请参考 [完整指南](docs/full-guide.md)；桌面客户端打包请参考 [桌面端打包说明](docs/desktop-package.md)。
+启动后访问 **<http://127.0.0.1:8000/today>**（今日总览看盘台）。
 
-## 📱 推送效果
+> **日常复启**：前端已构建完成且未改动前端源码时，可跳过自动构建，让启动更快：
+> ```powershell
+> $env:WEBUI_AUTO_BUILD = 'false'
+> .\.venv\Scripts\python.exe main.py --serve-only --host 127.0.0.1 --port 8000
+> ```
+> `WEBUI_AUTO_BUILD` 默认为 `true`，此时后端启动会检查前端产物并在需要时自动编译；改为 `false` 后只校验已有产物，不再自动构建。改动过 `apps/dsa-web/` 源码时，请重新执行 `npm run build` 或把该变量改回 `true`。
 
-### 决策仪表盘
+### 方式二：CLI / Docker Compose / GitHub Actions（可选）
+
+**命令行**
+
+```powershell
+# 直接跑一轮分析并按配置推送
+.\.venv\Scripts\python.exe main.py
+
+# 指定标的 / 仅看大盘复盘 / 只跑不推送 / 定时任务
+.\.venv\Scripts\python.exe main.py --stocks 600519,hk00700
+.\.venv\Scripts\python.exe main.py --market-review
+.\.venv\Scripts\python.exe main.py --dry-run
+.\.venv\Scripts\python.exe main.py --schedule
+
+# 回测
+.\.venv\Scripts\python.exe main.py --backtest --backtest-code 600519 --backtest-days 60
 ```
-🎯 2026-02-08 决策仪表盘
-共分析3只股票 | 🟢买入:0 🟡观望:2 🔴卖出:1
 
-📊 分析结果摘要
-⚪ 中钨高新(000657): 观望 | 评分 65 | 看多
-⚪ 永鼎股份(600105): 观望 | 评分 48 | 震荡
-🟡 新莱应材(300260): 卖出 | 评分 35 | 看空
+**Docker Compose**（需要本机已安装 Docker）
 
-⚪ 中钨高新 (000657)
-📰 重要信息速览
-💭 舆情情绪: 市场关注其AI属性与业绩高增长，情绪偏积极，但需消化短期获利盘和主力流出压力。
-📊 业绩预期: 基于舆情信息，公司2025年前三季度业绩同比大幅增长，基本面强劲，为股价提供支撑。
+```powershell
+# 仅启动 Web/API 服务
+docker compose -f docker/docker-compose.yml up -d server
 
-🚨 风险警报:
+# 定时分析 + Web/API 服务
+docker compose -f docker/docker-compose.yml up -d analyzer server
+```
 
-风险点1：2月5日主力资金大幅净卖出3.63亿元，需警惕短期抛压。
-风险点2：筹码集中度高达35.15%，表明筹码分散，拉升阻力可能较大。
-风险点3：舆情中提及公司历史违规记录及重组相关风险提示，需保持关注。
-✨ 利好催化:
+**GitHub Actions**
 
-利好1：公司被市场定位为AI服务器HDI核心供应商，受益于AI产业发展。
-利好2：2025年前三季度扣非净利润同比暴涨407.52%，业绩表现强劲。
-📢 最新动态: 【最新消息】舆情显示公司是AI PCB微钻领域龙头，深度绑定全球头部PCB/载板厂。2月5日主力资金净卖出3.63亿元，需关注后续资金流向。
+- `.github/workflows/00-daily-analysis.yml`：工作日 18:00（北京时间）自动执行分析并推送，也可在 Actions 页手动触发。
+- `.github/workflows/ci.yml`：拉取请求到 `main` 时触发 CI（前端单测、桌面端单测、后端离线测试与 lint）。
+
+> 定时任务与推送所需的环境变量、渠道配置请查阅 [完整配置与部署指南](docs/full-guide.md)。
 
 ---
-生成时间: 18:00
+
+## ⚙️ 核心配置项
+
+全部可配置项见 `.env.example`，下表为最常用的几类（均为可选，按需填写）：
+
+| 类别 | 变量 | 说明 |
+|------|------|------|
+| 大模型 | `DEEPSEEK_API_KEY`、`OPENAI_API_KEY` + `OPENAI_BASE_URL`、`GEMINI_API_KEY`、`ANTHROPIC_API_KEY` | 至少配置一个才能使用 AI 分析与策略问股；更多渠道见 [LLM 配置指南](docs/LLM_CONFIG_GUIDE.md) |
+| 自选股 | `STOCK_LIST` | 逗号分隔，如 `600519,300750,002594`；分组与备注在 Web 端维护 |
+| 行情数据源 | `TUSHARE_TOKEN` | 可选，A 股历史行情稳定性更高 |
+| 行情数据源 | `LONGBRIDGE_OAUTH_CLIENT_ID`、`LONGBRIDGE_OAUTH_TOKEN_CACHE_B64` | 可选，补齐港股 / 美股量比、换手率、PE 等字段 |
+| 新闻搜索 | `TAVILY_API_KEYS`、`SERPAPI_API_KEYS`、`BRAVE_API_KEYS`、`BOCHA_API_KEYS`、`MINIMAX_API_KEYS`、`SEARXNG_BASE_URLS` | 可选，影响舆情、公告与催化因素质量 |
+| 通知推送 | `WECHAT_WEBHOOK_URL`、`FEISHU_WEBHOOK_URL`、`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`、`DISCORD_BOT_TOKEN`、`SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID`、`EMAIL_SENDER` + `EMAIL_PASSWORD` | 可选，渠道细节见 [通知能力基线](docs/notifications.md) |
+| 选股引擎 | `SCREENING_ENABLED` | 默认 `false`，开启后 `/screening` 入口与 API 可用 |
+| Web 服务 | `WEBUI_ENABLED`、`WEBUI_HOST`、`WEBUI_PORT`、`WEBUI_AUTO_BUILD` | 本地 WebUI 开关与前端自动构建策略 |
+
+> 未配置 token 型数据源时，系统使用内置的免费行情源（AkShare、Efinance、Baostock、YFinance、腾讯 / 新浪直连等）运行；免费源受上游限流与接口变动影响，稳定性不作保证。
+
+---
+
+## 📁 目录结构
+
+```
+Stock/
+├── api/                  # FastAPI 应用与 v1 路由（/api/v1/...）
+│   └── v1/endpoints/    # stocks、screening、monitoring、alerts、paper 等端点
+├── src/                  # 核心业务：分析、行情获取、LLM、通知、组合、选股、交易
+├── data_provider/        # 行情数据源适配层（akshare、efinance、tushare、tencent 等）
+├── apps/
+│   ├── dsa-web/          # React + Vite 前端（构建产物输出到 ../../static）
+│   └── dsa-desktop/      # Electron 桌面端外壳
+├── docker/               # Dockerfile 与 docker-compose.yml
+├── docs/                 # 文档中心（见下方文档索引）
+├── tests/                # 后端 pytest 测试
+├── scripts/              # 运维与环境检查脚本
+├── static/               # 前端构建产物
+├── main.py               # 命令行入口（分析 / 调度 / WebUI 服务）
+└── .env.example          # 环境变量模板
 ```
 
-### 大盘复盘
-```
-🎯 2026-01-10 大盘复盘
+## 🧪 本地开发与测试
 
-📊 主要指数
-- 上证指数: 3250.12 (🟢+0.85%)
-- 深证成指: 10521.36 (🟢+1.02%)
-- 创业板指: 2156.78 (🟢+1.35%)
+```powershell
+# 后端测试
+.\.venv\Scripts\python.exe -m pytest
 
-📈 市场概况
-上涨: 3920 | 下跌: 1349 | 涨停: 155 | 跌停: 3
-
-🔥 板块表现
-领涨: 互联网服务、文化传媒、小金属
-领跌: 保险、航空机场、光伏设备
+# 前端（在 apps/dsa-web 下执行）
+cd apps\dsa-web
+npm run lint
+npx vitest run
+npm run build
 ```
 
-## ⚙️ 配置说明
+---
 
-完整环境变量、模型渠道、通知渠道、数据源优先级、交易纪律、基本面 P0 语义和部署说明请参考 [完整配置指南](docs/full-guide.md)。
+## 📚 文档
 
-## 🖥️ Web 界面
-
-Web 工作台提供配置管理、任务监控、手动分析、历史报告、完整 Markdown 报告、Agent 问股、回测、持仓管理、智能导入和浅色 / 深色主题。启动方式：
-
-```bash
-python main.py --webui
-python main.py --webui-only
-```
-
-访问 `http://127.0.0.1:8000` 即可使用。认证、智能导入、搜索补全、历史报告复制、云服务器访问等细节见 [本地 WebUI 管理界面](docs/full-guide.md#本地-webui-管理界面)。
-
-## 🤖 Agent 策略问股
-
-配置任意可用 AI API Key 后，Web `/chat` 页面即可使用策略问股；如需显式关闭可设置 `AGENT_MODE=false`。
-
-- 支持均线金叉、缠论、波浪理论、多头趋势、热点题材、事件驱动、成长质量、预期重估等内置策略
-- 支持实时行情、K 线、技术指标、新闻和风险信息调用
-- 支持多轮追问、会话导出、发送到通知渠道和后台执行
-- 支持自定义策略文件与多 Agent 编排（实验性）
-
-> Agent 具体参数、`skill` 命名兼容、多 Agent 模式和预算护栏见 [完整指南](docs/full-guide.md#本地-webui-管理界面) 与 [LLM 配置指南](docs/LLM_CONFIG_GUIDE.md)。
-
-## 🧩 相关项目 (Related Projects)
-
-> DSA 聚焦日常分析报告；选股实现参考 AlphaSift，AlphaEvo 用于策略验证与进化。
-
-| 项目 | 定位 |
+| 文档 | 内容 |
 |------|------|
-| [AlphaSift](https://github.com/ZhuLinsen/alphasift) | DSA 选股实现的参考项目 |
-| [AlphaEvo](https://github.com/ZhuLinsen/alphaevo) | 策略回测与自我进化，用于验证策略规则，并通过迭代探索策略参数与组合 |
+| [文档中心](docs/INDEX.md) | 按场景查找全部文档的入口 |
+| [完整配置与部署指南](docs/full-guide.md) | 环境准备、运行方式、配置说明与常见问题 |
+| [Stock Desk 监控与运维指南](docs/stock-desk-monitoring.md) | 今日总览 / 个股工作台、监控调度、告警与发件箱机制 |
+| [选股引擎](docs/screening-engine.md) | 选股代码边界、配置、热点与 Sequoia-X 候选 |
+| [LLM 配置指南](docs/LLM_CONFIG_GUIDE.md) | 大模型渠道与多层配置方式 |
+| [市场支持边界](docs/market-support.md) | 各市场覆盖范围与数据源能力边界 |
+| [数据源稳定性与故障处理](docs/data-source-stability.md) | 各数据源的适用场景与 fallback 链路 |
+| [模型裁决共识机制](docs/model-consensus.md) | 多模型共识的实现与边界 |
+| [实时告警中心](docs/alerts.md) | 告警规则、状态机与通知投递 |
+| [DecisionSignal 决策信号](docs/decision-signals.md) | AI 建议池字段语义与联动 |
+| [模拟盘](docs/paper-trading.md) | 模拟下单与持仓跟踪 |
+| [投资组合账本](docs/portfolio-ledger.md) | 持仓、成本与风险口径 |
+| [通知能力基线](docs/notifications.md) | 各推送渠道配置说明 |
+| [部署指南](docs/DEPLOY.md) | 服务器、Docker、systemd 等部署方式 |
+| [桌面端打包说明](docs/desktop-package.md) | Electron 桌面端与 Web 产物打包 |
+| [FAQ](docs/FAQ.md) | 常见运行与配置问题 |
+| [更新日志](docs/CHANGELOG.md) | 版本变化与迁移说明 |
 
+> `docs/README_EN.md` 与 `docs/README_CHT.md` 仍是上游基线版本，尚未同步本次功能改造。
 
-## 📄 License
+---
 
-[MIT License](LICENSE) © 2026 ZhuLinsen
+## 🙏 致谢与开源协议
 
-欢迎在二次开发或引用时注明本仓库来源，感谢支持项目持续维护。
+本项目基于开源项目 **[ZhuLinsen/daily_stock_analysis](https://github.com/ZhuLinsen/daily_stock_analysis)**（MIT License）二次定制与功能扩展，并在其基础上新增了今日总览看盘台、个股工作台、批量行情接口、真实行情时效与复权口径、热点联动与 Sequoia-X 候选复盘等能力。
+
+- 本仓库沿用原项目的 MIT 许可证，许可证全文见 [LICENSE](LICENSE)，版权归属原项目作者 ZhuLinsen。
+- 二次开发过程中引用的第三方组件已在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 中单独声明（含选股模块参考的 AlphaSift，Apache License 2.0）。
+- 原项目版权归其作者所有；本仓库仅在原项目授权范围内进行修改与扩展。
 
 ## ⚠️ 免责声明
 
-本项目仅供学习和研究使用，不构成任何投资建议。股市有风险，投资需谨慎。作者不对使用本项目产生的任何损失负责。
-
----
+本项目仅供学习和研究使用，不构成任何投资建议。所有行情、模型输出与复盘结果均由数据源与大模型生成，可能存在延迟、缺失或错误。股市有风险，投资需谨慎。使用者需自行判断并承担使用本项目产生的全部后果。
