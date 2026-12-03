@@ -81,6 +81,7 @@ from src.services.name_to_code_resolver import resolve_name_to_code
 from src.services.task_queue import (
     get_task_queue,
     DuplicateTaskError,
+    SSE_SUBSCRIBER_QUEUE_MAXSIZE,
     TaskStatus as TaskStatusEnum,
 )
 from src.services.run_diagnostics import build_run_diagnostic_summary
@@ -688,25 +689,39 @@ async def task_stream():
     """
     async def event_generator():
         task_queue = get_task_queue()
-        event_queue: asyncio.Queue = asyncio.Queue()
-        
-        # 发送连接成功事件
-        yield _format_sse_event("connected", {"message": "Connected to task stream"})
-        
-        # 发送当前进行中的任务
-        pending_tasks = task_queue.list_pending_tasks()
-        for task in pending_tasks:
-            yield _format_sse_event("task_created", task.to_dict())
-        
-        # 订阅任务事件
+        event_queue: asyncio.Queue = asyncio.Queue(maxsize=SSE_SUBSCRIBER_QUEUE_MAXSIZE)
+
+        # 先订阅再取快照，避免快照与订阅窗口期内的任务状态变更丢失；
+        # 紧接 try/finally 确保任意阶段断开或异常都必定取消订阅。
         task_queue.subscribe(event_queue)
-        
+        snapshot_created_keys: set[tuple[str, str]] = set()
+
         try:
+            # 发送连接成功事件
+            yield _format_sse_event("connected", {"message": "Connected to task stream"})
+
+            # 发送当前进行中的任务快照，并记录已推送的 task_created 以便轻量去重
+            pending_tasks = task_queue.list_pending_tasks()
+            for task in pending_tasks:
+                task_data = task.to_dict()
+                task_id = task_data.get("task_id")
+                if task_id:
+                    snapshot_created_keys.add((str(task_id), "task_created"))
+                yield _format_sse_event("task_created", task_data)
+
             while True:
                 try:
                     # 等待事件，超时发送心跳
                     event = await asyncio.wait_for(event_queue.get(), timeout=30)
-                    yield _format_sse_event(event["type"], event["data"])
+                    event_type = event["type"]
+                    event_data = event["data"]
+                    if event_type == "task_created" and isinstance(event_data, dict):
+                        task_id = event_data.get("task_id")
+                        dedup_key = (str(task_id), "task_created") if task_id else None
+                        if dedup_key is not None and dedup_key in snapshot_created_keys:
+                            snapshot_created_keys.discard(dedup_key)
+                            continue
+                    yield _format_sse_event(event_type, event_data)
                 except asyncio.TimeoutError:
                     # 心跳
                     yield _format_sse_event("heartbeat", {

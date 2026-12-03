@@ -17,6 +17,7 @@ import asyncio
 import copy
 import logging
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, Future
 from dataclasses import dataclass, field
@@ -37,6 +38,10 @@ from src.utils.analysis_metadata import SELECTION_SOURCES
 from src.services.stock_code_utils import resolve_index_stock_code_for_analysis
 
 logger = logging.getLogger(__name__)
+
+# SSE 客户端订阅队列默认容量上限与背压限频告警间隔
+SSE_SUBSCRIBER_QUEUE_MAXSIZE = 200
+SSE_BACKPRESSURE_LOG_INTERVAL_SECONDS = 30.0
 
 
 def _dedupe_stock_code_key(stock_code: str) -> str:
@@ -189,11 +194,14 @@ class AnalysisTaskQueue:
         self._analyzing_stocks: Dict[str, str] = {}     # dedupe_key -> task_id
         self._futures: Dict[str, Future] = {}           # task_id -> Future
         
-        # SSE 订阅者列表（asyncio.Queue 实例）
+        # SSE 订阅者列表（asyncio.Queue 实例）与各自绑定的事件循环
         self._subscribers: List['AsyncQueue'] = []
+        self._subscriber_loops: Dict[int, asyncio.AbstractEventLoop] = {}
         self._subscribers_lock = threading.Lock()
+        self._dropped_event_count: int = 0
+        self._last_drop_log_time: float = 0.0
         
-        # 主事件循环引用（用于跨线程广播）
+        # 主事件循环引用（用于跨线程广播回退）
         self._main_loop: Optional[asyncio.AbstractEventLoop] = None
         
         # 线程安全锁
@@ -909,6 +917,53 @@ class AnalysisTaskQueue:
             return removed
     
     # ========== SSE 事件广播 ==========
+
+    @property
+    def dropped_event_count(self) -> int:
+        """因订阅队列满触发背压策略而丢弃的事件总数"""
+        with self._subscribers_lock:
+            return self._dropped_event_count
+
+    def _record_dropped_event(self, event_type: str) -> None:
+        """记录背压丢弃计数并按时间间隔限频输出告警日志"""
+        now = time.monotonic()
+        should_log = False
+        with self._subscribers_lock:
+            self._dropped_event_count += 1
+            dropped_total = self._dropped_event_count
+            if now - self._last_drop_log_time >= SSE_BACKPRESSURE_LOG_INTERVAL_SECONDS:
+                self._last_drop_log_time = now
+                should_log = True
+        if should_log:
+            logger.warning(
+                "[TaskQueue] SSE 订阅队列已满，已按背压策略丢弃最旧事件 "
+                "(累计丢弃=%d, 最新事件=%s)",
+                dropped_total,
+                event_type,
+            )
+
+    def _enqueue_subscriber_event(self, queue: 'AsyncQueue', event: Dict[str, Any]) -> None:
+        """在订阅者所属事件循环线程内非阻塞入队；队列满时丢弃最旧一条再写入最新事件。"""
+        try:
+            queue.put_nowait(event)
+            return
+        except asyncio.QueueFull:
+            pass
+
+        dropped = False
+        try:
+            queue.get_nowait()
+            dropped = True
+        except asyncio.QueueEmpty:
+            pass
+
+        try:
+            queue.put_nowait(event)
+        except asyncio.QueueFull:
+            dropped = True
+
+        if dropped:
+            self._record_dropped_event(str(event.get("type", "unknown")))
     
     def subscribe(self, queue: 'AsyncQueue') -> None:
         """
@@ -917,17 +972,21 @@ class AnalysisTaskQueue:
         Args:
             queue: asyncio.Queue 实例，用于接收事件
         """
-        with self._subscribers_lock:
-            self._subscribers.append(queue)
-            # 捕获当前事件循环（应在主线程的 async 上下文中调用）
+        loop: Optional[asyncio.AbstractEventLoop] = None
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
             try:
-                self._main_loop = asyncio.get_running_loop()
+                loop = asyncio.get_event_loop()
             except RuntimeError:
-                # 如果不在 async 上下文中，尝试获取事件循环
-                try:
-                    self._main_loop = asyncio.get_event_loop()
-                except RuntimeError:
-                    pass
+                loop = None
+
+        with self._subscribers_lock:
+            if queue not in self._subscribers:
+                self._subscribers.append(queue)
+            if loop is not None:
+                self._subscriber_loops[id(queue)] = loop
+                self._main_loop = loop
             logger.debug(f"[TaskQueue] 新订阅者加入，当前订阅者数: {len(self._subscribers)}")
     
     def unsubscribe(self, queue: 'AsyncQueue') -> None:
@@ -938,6 +997,7 @@ class AnalysisTaskQueue:
             queue: 要取消订阅的 asyncio.Queue 实例
         """
         with self._subscribers_lock:
+            self._subscriber_loops.pop(id(queue), None)
             if queue in self._subscribers:
                 self._subscribers.remove(queue)
                 logger.debug(f"[TaskQueue] 订阅者离开，当前订阅者数: {len(self._subscribers)}")
@@ -946,7 +1006,7 @@ class AnalysisTaskQueue:
         """
         广播事件到所有订阅者
         
-        使用 call_soon_threadsafe 确保跨线程安全
+        使用 call_soon_threadsafe 确保跨线程安全，并对有界队列实施丢弃最旧事件的背压保护。
         
         Args:
             event_type: 事件类型
@@ -955,21 +1015,21 @@ class AnalysisTaskQueue:
         event = {"type": event_type, "data": data}
         
         with self._subscribers_lock:
-            subscribers = self._subscribers.copy()
-            loop = self._main_loop
+            subscriber_entries = [
+                (queue, self._subscriber_loops.get(id(queue), self._main_loop))
+                for queue in self._subscribers
+            ]
         
-        if not subscribers:
+        if not subscriber_entries:
             return
         
-        if loop is None:
-            logger.warning("[TaskQueue] 无法广播事件：主事件循环未设置")
-            return
-        
-        for queue in subscribers:
+        for queue, target_loop in subscriber_entries:
+            if target_loop is None:
+                logger.warning("[TaskQueue] 无法广播事件：主事件循环未设置")
+                continue
             try:
-                # 使用 call_soon_threadsafe 将事件放入 asyncio 队列
-                # 这是从工作线程向主事件循环发送消息的安全方式
-                loop.call_soon_threadsafe(queue.put_nowait, event)
+                # 使用 call_soon_threadsafe 在事件循环线程内安全执行有界入队与背压丢弃
+                target_loop.call_soon_threadsafe(self._enqueue_subscriber_event, queue, event)
             except RuntimeError as e:
                 # 事件循环已关闭
                 logger.debug(f"[TaskQueue] 广播事件跳过（循环已关闭）: {e}")

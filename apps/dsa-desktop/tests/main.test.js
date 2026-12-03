@@ -660,7 +660,7 @@ test('extractReleaseMetadata ignores releases without semver tags', (t) => {
   assert.equal(
     mainModule.extractReleaseMetadata({
       tag_name: 'desktop-latest',
-      html_url: 'https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/desktop-latest',
+      html_url: 'https://github.com/KongBai233/Stock/releases/tag/desktop-latest',
     }),
     null
   );
@@ -672,7 +672,7 @@ test('evaluateReleaseUpdate reports update-available when release is newer', (t)
     currentVersion: '3.12.0',
     release: {
       tag_name: 'v3.13.0',
-      html_url: 'https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.13.0',
+      html_url: 'https://github.com/KongBai233/Stock/releases/tag/v3.13.0',
       published_at: '2026-04-25T01:00:00Z',
       name: 'v3.13.0',
     },
@@ -682,7 +682,7 @@ test('evaluateReleaseUpdate reports update-available when release is newer', (t)
   assert.equal(state.status, mainModule.UPDATE_STATUS.UPDATE_AVAILABLE);
   assert.equal(state.currentVersion, '3.12.0');
   assert.equal(state.latestVersion, '3.13.0');
-  assert.equal(state.releaseUrl, 'https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.13.0');
+  assert.equal(state.releaseUrl, 'https://github.com/KongBai233/Stock/releases/tag/v3.13.0');
   assert.equal(state.checkedAt, '2026-04-25T01:02:00Z');
   assert.equal(state.publishedAt, '2026-04-25T01:00:00Z');
   assert.match(state.message, /发现新版本 3\.13\.0/);
@@ -694,14 +694,14 @@ test('evaluateReleaseUpdate reports up-to-date when version is current', (t) => 
     currentVersion: '3.13.0',
     release: {
       tag_name: 'v3.13.0',
-      html_url: 'https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.13.0',
+      html_url: 'https://github.com/KongBai233/Stock/releases/tag/v3.13.0',
     },
     checkedAt: '2026-04-25T01:02:00Z',
   });
 
   assert.equal(state.status, mainModule.UPDATE_STATUS.UP_TO_DATE);
   assert.equal(state.latestVersion, '3.13.0');
-  assert.equal(state.releaseUrl, 'https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.13.0');
+  assert.equal(state.releaseUrl, 'https://github.com/KongBai233/Stock/releases/tag/v3.13.0');
   assert.equal(state.checkedAt, '2026-04-25T01:02:00Z');
   assert.equal(state.publishedAt, '');
 });
@@ -712,7 +712,7 @@ test('evaluateReleaseUpdate reports error when current version is invalid', (t) 
     currentVersion: 'build-20260425',
     release: {
       tag_name: 'v3.13.0',
-      html_url: 'https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.13.0',
+      html_url: 'https://github.com/KongBai233/Stock/releases/tag/v3.13.0',
     },
     checkedAt: '2026-04-25T01:02:00Z',
   });
@@ -1613,4 +1613,67 @@ test('stopBackend uses taskkill on Windows and clears after backend exit', async
     },
   ]);
   assert.equal(mainModule.__getBackendProcessForTest(), null);
+});
+
+test('desktop repository and publish configuration point to KongBai233/Stock', (t) => {
+  const mainModule = loadMainModule(t);
+  assert.equal(mainModule.GITHUB_OWNER, 'KongBai233');
+  assert.equal(mainModule.GITHUB_REPO, 'Stock');
+  assert.equal(mainModule.RELEASES_PAGE_URL, 'https://github.com/KongBai233/Stock/releases');
+
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf-8'));
+  assert.deepEqual(pkg.build.win.publish, [
+    {
+      provider: 'github',
+      owner: 'KongBai233',
+      repo: 'Stock',
+    },
+  ]);
+});
+
+test('isSafeExternalUrl allows http/https and rejects unsafe protocols or malformed URLs', (t) => {
+  const mainModule = loadMainModule(t);
+
+  assert.equal(mainModule.isSafeExternalUrl('https://github.com/KongBai233/Stock'), true);
+  assert.equal(mainModule.isSafeExternalUrl('http://127.0.0.1:8000/today'), true);
+  assert.equal(mainModule.isSafeExternalUrl('  https://example.com/path?a=1  '), true);
+
+  assert.equal(mainModule.isSafeExternalUrl('file:///C:/Windows/System32/cmd.exe'), false);
+  assert.equal(mainModule.isSafeExternalUrl('javascript:alert(1)'), false);
+  assert.equal(mainModule.isSafeExternalUrl('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(mainModule.isSafeExternalUrl('vbscript:msgbox(1)'), false);
+  assert.equal(mainModule.isSafeExternalUrl('not-a-valid-url'), false);
+  assert.equal(mainModule.isSafeExternalUrl(''), false);
+  assert.equal(mainModule.isSafeExternalUrl(null), false);
+});
+
+test('openSafeExternalUrl invokes openExternal only for safe http/https URLs', (t) => {
+  const mainModule = loadMainModule(t);
+  const opened = [];
+  const fakeOpenExternal = async (url) => {
+    opened.push(url);
+  };
+
+  assert.equal(mainModule.openSafeExternalUrl('https://github.com/KongBai233/Stock', fakeOpenExternal), true);
+  assert.equal(mainModule.openSafeExternalUrl('file:///etc/passwd', fakeOpenExternal), false);
+  assert.equal(mainModule.openSafeExternalUrl('javascript:alert(1)', fakeOpenExternal), false);
+  assert.equal(mainModule.openSafeExternalUrl('data:text/plain,hi', fakeOpenExternal), false);
+  assert.deepEqual(opened, ['https://github.com/KongBai233/Stock']);
+});
+
+test('isAllowedAppNavigation allows local app origin and built-in loading page only', (t) => {
+  const mainModule = loadMainModule(t);
+  const loadingPath = path.resolve(__dirname, '..', 'renderer', 'loading.html');
+  const { pathToFileURL } = require('url');
+  const loadingUrl = `${pathToFileURL(loadingPath).toString()}?error=boom`;
+  const otherFileUrl = pathToFileURL(path.resolve(__dirname, '..', 'package.json')).toString();
+
+  assert.equal(mainModule.isAllowedAppNavigation('http://127.0.0.1:8000/today', 'http://127.0.0.1:8000', loadingPath), true);
+  assert.equal(mainModule.isAllowedAppNavigation('http://127.0.0.1:8000/securities/cn/600030', 'http://127.0.0.1:8000', loadingPath), true);
+  assert.equal(mainModule.isAllowedAppNavigation(loadingUrl, 'http://127.0.0.1:8000', loadingPath), true);
+
+  assert.equal(mainModule.isAllowedAppNavigation('https://evil.example/phish', 'http://127.0.0.1:8000', loadingPath), false);
+  assert.equal(mainModule.isAllowedAppNavigation('http://127.0.0.1:9000/other', 'http://127.0.0.1:8000', loadingPath), false);
+  assert.equal(mainModule.isAllowedAppNavigation(otherFileUrl, 'http://127.0.0.1:8000', loadingPath), false);
+  assert.equal(mainModule.isAllowedAppNavigation('javascript:alert(1)', 'http://127.0.0.1:8000', loadingPath), false);
 });

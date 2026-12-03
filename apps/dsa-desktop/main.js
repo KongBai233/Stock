@@ -4,6 +4,7 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const net = require('net');
 const http = require('http');
+const { fileURLToPath } = require('url');
 const https = require('https');
 const { TextDecoder } = require('util');
 
@@ -26,8 +27,8 @@ function resolveWindowBackgroundColor() {
 const isWindows = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 const appRootDev = path.resolve(__dirname, '..', '..');
-const GITHUB_OWNER = 'ZhuLinsen';
-const GITHUB_REPO = 'daily_stock_analysis';
+const GITHUB_OWNER = 'KongBai233';
+const GITHUB_REPO = 'Stock';
 const RELEASES_PAGE_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 const LATEST_RELEASE_API_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
@@ -1514,6 +1515,50 @@ function buildElectronUpdaterState(status, updateInfo = {}, extraState = {}) {
   });
 }
 
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedAppNavigation(rawUrl, allowedOrigin = '', allowedLoadingPath = '') {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (allowedOrigin && parsed.origin === allowedOrigin) {
+      return true;
+    }
+    if (parsed.protocol === 'file:' && allowedLoadingPath) {
+      return path.resolve(fileURLToPath(parsed)) === path.resolve(allowedLoadingPath);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function openSafeExternalUrl(rawUrl, openExternal = shell.openExternal) {
+  if (!isSafeExternalUrl(rawUrl)) {
+    console.warn(`[security] Blocked unsafe external URL: ${String(rawUrl)}`);
+    return false;
+  }
+
+  void Promise.resolve(openExternal(rawUrl.trim())).catch((error) => {
+    console.warn(`[security] Failed to open external URL: ${error?.message || String(error)}`);
+  });
+  return true;
+}
+
 function sanitizeReleaseUrl(candidateUrl) {
   if (typeof candidateUrl !== 'string' || !candidateUrl.trim()) {
     return RELEASES_PAGE_URL;
@@ -1915,6 +1960,7 @@ async function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       additionalArguments: [`--dsa-desktop-version=${app.getVersion()}`],
     },
   });
@@ -1956,8 +2002,18 @@ async function createWindow() {
   );
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openSafeExternalUrl(url);
     return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    if (!isAllowedAppNavigation(navigationUrl, desktopBackendOrigin, loadingPath)) {
+      event.preventDefault();
+      logStartup(`Blocked unauthorized navigation url=${navigationUrl}`);
+      if (isSafeExternalUrl(navigationUrl)) {
+        openSafeExternalUrl(navigationUrl);
+      }
+    }
   });
 
   const appDir = resolveAppDir();
@@ -2110,6 +2166,9 @@ module.exports = {
   extractReleaseMetadata,
   fetchLatestReleaseJson,
   findAvailablePort,
+  isAllowedAppNavigation,
+  isSafeExternalUrl,
+  openSafeExternalUrl,
   buildMainPageUrl,
   buildDesktopShareImageUrl,
   migrateMacPackagedRuntimeState,
