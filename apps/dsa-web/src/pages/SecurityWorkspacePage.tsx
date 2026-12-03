@@ -6,6 +6,7 @@ import { portfolioApi } from '../api/portfolio';
 import { stocksApi } from '../api/stocks';
 import { Card, Loading, PageHeader } from '../components/common';
 import { ConsensusPanel } from '../components/consensus/ConsensusPanel';
+import SecurityChart from '../components/watchlist/SecurityChart';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 
 type Market = 'cn' | 'hk';
@@ -13,7 +14,7 @@ type Market = 'cn' | 'hk';
 async function readSecurity(market: Market, symbol: string) {
   const code = market === 'hk' ? `hk${symbol}` : symbol;
   return Promise.allSettled([
-    stocksApi.dailyHistory(code),
+    stocksApi.dailyHistory(code, 240),
     portfolioApi.getSnapshot(),
     portfolioApi.getRisk(),
     historyApi.getList({ stockCode: code, limit: 1 }).then(async ({ items }) => {
@@ -38,7 +39,9 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
   const normalizeSymbol = (value: string) => market === 'hk' ? value.replace(/^hk/i, '').padStart(5, '0') : value;
   const matches = (item: { market: string; symbol: string }) => item.market === market && normalizeSymbol(item.symbol) === symbol;
   const quote = snapshot && read(snapshot[0]);
-  const lastBar = quote?.data.at(-1);
+  const lastBar = quote?.data.reduce<NonNullable<typeof quote>['data'][number] | undefined>(
+    (latest, row) => !latest || row.date > latest.date ? row : latest, undefined,
+  );
   const positions = snapshot && read(snapshot[1])?.accounts.flatMap((account) =>
     account.positions.filter(matches).map((position) => ({ id: account.accountId, name: account.accountName, paper: account.broker === 'paper', position })));
   const riskSummary = snapshot && read(snapshot[2]);
@@ -53,6 +56,7 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
     <div className="mx-auto grid w-full max-w-7xl min-w-0 gap-5 px-4 py-6 sm:px-6">
       <PageHeader title={`${market.toUpperCase()} · ${symbol}${quote?.stockName ? ` ${quote.stockName}` : ''}`}
         actions={<Link className="btn-secondary" to="/today">{tr('返回今日总览', 'Back to today')}</Link>} />
+      {snapshot && <SecurityChart history={quote} />}
       {!snapshot ? <Loading label={tr('正在加载标的资料', 'Loading security')} /> : <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <Card title={tr('日线行情与质量', 'Daily quote quality')} className="min-w-0">
           {quote ? <dl className="space-y-1 break-words text-sm">

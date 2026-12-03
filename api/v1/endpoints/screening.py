@@ -10,14 +10,22 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from api.deps import get_config_dep, get_database_manager
+from api.v1.endpoints import screening_sequoia
 from api.v1.errors import api_error
 from src.config import Config
-from src.services.screening_service import ScreeningService
+from src.services.screening_service import ScreeningService, _ensure_screening_enabled
 from src.services.task_queue import TaskStatus as QueueTaskStatus
 from src.services.task_queue import get_task_queue
 from src.storage import DatabaseManager
 
 router = APIRouter()
+
+
+def _require_screening_for_sequoia(config: Config = Depends(get_config_dep)) -> None:
+    _ensure_screening_enabled(config)
+
+
+router.include_router(screening_sequoia.router, prefix="/sequoia", dependencies=[Depends(_require_screening_for_sequoia)])
 
 
 class ScreeningScreenRequest(BaseModel):

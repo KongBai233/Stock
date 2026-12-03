@@ -9,9 +9,18 @@
 2. 定义历史 K 线数据模型
 """
 
-from typing import Optional, List
+from typing import Annotated, Optional, List
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+
+class WatchlistDetailsUpdate(BaseModel):
+    group_name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]] = None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+
+
+class WatchlistDetailsItem(WatchlistDetailsUpdate):
+    stock_code: str
 
 
 class StockQuote(BaseModel):
@@ -29,6 +38,10 @@ class StockQuote(BaseModel):
     volume: Optional[float] = Field(None, description="成交量（股）")
     amount: Optional[float] = Field(None, description="成交额（元）")
     update_time: Optional[str] = Field(None, description="更新时间")
+    provider_timestamp: Optional[str] = Field(None, description="数据源提供的行情时间")
+    is_stale: Optional[bool] = Field(None, description="行情是否超过数据源时效阈值")
+    source: Optional[str] = Field(None, description="行情来源")
+
     
     model_config = ConfigDict(json_schema_extra={
         "example": {

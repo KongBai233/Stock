@@ -112,3 +112,9 @@ export function findMatchingStockCode(codes: string[], stockCode: string): strin
 export function includesStockCode(codes: string[], stockCode: string): boolean {
   return findMatchingStockCode(codes, stockCode) !== undefined;
 }
+
+export function getSecurityWorkspacePath(stockCode: string): string | undefined {
+  const code = stockCodeMatchKey(stockCode);
+  if (/^\d{6}$/.test(code)) return `/securities/cn/${code}`;
+  if (/^HK\d{5}$/.test(code)) return `/securities/hk/${code.slice(2)}`;
+}

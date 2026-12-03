@@ -11,6 +11,7 @@
 
 import logging
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Optional, Dict, Any, List
 
 import pandas as pd
@@ -19,9 +20,6 @@ from src.repositories.stock_repo import StockRepository
 
 logger = logging.getLogger(__name__)
 
-
-_XSHG_CALENDAR = None
-_XSHG_CALENDAR_UNAVAILABLE = False
 
 # 交易所时间统一按东八区判断；带时区的时钟让盘前、盘中与收盘后都可复现。
 _MARKET_TIMEZONE = timezone(timedelta(hours=8))
@@ -99,18 +97,19 @@ def _classify_unavailable(attempts: List[Dict[str, Any]]) -> str:
     return "provider_error"
 
 
-def _get_xshg_calendar():
-    """返回 XSHG 交易日历；不可用时返回 None，时效保持 unknown 而不是猜测。"""
-    global _XSHG_CALENDAR, _XSHG_CALENDAR_UNAVAILABLE
-    if _XSHG_CALENDAR is None and not _XSHG_CALENDAR_UNAVAILABLE:
-        try:
-            import exchange_calendars
+@lru_cache(maxsize=2)
+def _get_exchange_calendar(exchange: str):
+    try:
+        import exchange_calendars
 
-            _XSHG_CALENDAR = exchange_calendars.get_calendar("XSHG")
-        except Exception as calendar_error:
-            _XSHG_CALENDAR_UNAVAILABLE = True
-            logger.warning(f"交易日历不可用，新鲜度保持 unknown: {calendar_error}")
-    return _XSHG_CALENDAR
+        return exchange_calendars.get_calendar(exchange)
+    except Exception as calendar_error:
+        logger.warning("%s 交易日历不可用，日线时效未知: %s", exchange, calendar_error)
+        return None
+
+
+def _get_xshg_calendar():
+    return _get_exchange_calendar("XSHG")
 
 
 def _last_completed_session(calendar, now: datetime) -> Optional[date]:
@@ -145,18 +144,18 @@ def _last_completed_session(calendar, now: datetime) -> Optional[date]:
     return earlier[-1] if earlier else None
 
 
-def _evaluate_freshness(data_as_of: Optional[str], quality: Optional[str]) -> str:
+def _evaluate_freshness(data_as_of: Optional[str], quality: Optional[str], *, market: str = "cn") -> str:
     """按交易日历判断数据时效。
 
     current 表示数据就在最近一个已经完成的交易日；stale 表示比它更早；unknown
-    表示无法判断。判断依据是带时区的时钟与 XSHG 交易日历，不再无条件宽限一个
+    表示无法判断。判断依据是带时区的时钟与对应市场的交易日历，不再无条件宽限一个
     交易日：盘前与盘中最近完成的交易日是前一个交易日，收盘后是当天；未来日期、
     非交易日的数据以及日历不可用都返回 unknown，不冒充 current，也不据此宣称
     停牌。
     """
     if quality != "available" or not data_as_of:
         return "unknown"
-    calendar = _get_xshg_calendar()
+    calendar = _get_exchange_calendar("XHKG") if market == "hk" else _get_xshg_calendar()
     if calendar is None:
         return "unknown"
     try:
@@ -227,6 +226,7 @@ class StockService:
             # - pre_close -> prev_close
             # - volume -> volume
             # - amount -> amount
+            source = getattr(quote, "source", None)
             return {
                 "stock_code": getattr(quote, "code", stock_code),
                 "stock_name": getattr(quote, "name", None),
@@ -240,6 +240,9 @@ class StockService:
                 "volume": getattr(quote, "volume", None),
                 "amount": getattr(quote, "amount", None),
                 "update_time": datetime.now().isoformat(),
+                "provider_timestamp": getattr(quote, "provider_timestamp", None),
+                "is_stale": getattr(quote, "is_stale", None),
+                "source": getattr(source, "value", source),
             }
             
         except ImportError:
@@ -276,7 +279,7 @@ class StockService:
         manager = None
         try:
             # 调用数据获取器获取历史数据
-            from data_provider.base import DataFetcherManager
+            from data_provider.base import DataFetcherManager, _is_hk_market, normalize_stock_code
 
             manager = DataFetcherManager()
             df, source = manager.get_daily_data(stock_code, days=days)
@@ -323,7 +326,9 @@ class StockService:
                 "fallback_reason": _format_fallback_reason(attempts),
             }
             metadata["freshness"] = _evaluate_freshness(
-                metadata.get("data_as_of"), metadata.get("quality"))
+                metadata.get("data_as_of"), metadata.get("quality"),
+                market="hk" if _is_hk_market(normalize_stock_code(stock_code)) else "cn",
+            )
 
             return {
                 "stock_code": stock_code,

@@ -52,10 +52,11 @@ it('scopes the holdings, alerts, and consensus to the market and symbol and pref
   expect(screen.queryByText(/测试账户 · 99/)).not.toBeInTheDocument();
   expect(await screen.findByText('触及预警线')).toBeInTheDocument();
   expect(consensusApi.listRuns).toHaveBeenCalledWith({ page: 1, pageSize: 20, subjectMarket: 'hk', subjectSymbol: '00700' });
-  expect(stocksApi.dailyHistory).toHaveBeenCalledWith('hk00700');
+  expect(stocksApi.dailyHistory).toHaveBeenCalledWith('hk00700', 240);
   expect(alertsApi.listTriggers).toHaveBeenCalledWith({ target: 'hk00700', pageSize: 5 });
   const link = await screen.findByRole('link', { name: '填写模拟提案' });
   expect(link).toHaveAttribute('href', '/paper-trading?market=hk&symbol=00700&run=4&evidence=' + hash);
+  expect(screen.getByText('暂无可绘制的日线。')).toBeInTheDocument();
 });
 
 it('rejects unsupported path parameters', () => {

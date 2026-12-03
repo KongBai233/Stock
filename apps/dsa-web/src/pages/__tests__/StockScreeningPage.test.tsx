@@ -1,7 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as testingRender, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScreeningHotspotDetail } from '../../api/screening';
 import StockScreeningPage from '../StockScreeningPage';
+import { systemConfigApi } from '../../api/systemConfig';
+
+function render(ui: ReactElement, path = '/screening') {
+  return testingRender(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
+}
 
 const {
   enableScreening,
@@ -77,6 +84,10 @@ vi.mock('../../api/screening', () => ({
   },
 }));
 
+vi.mock('../../api/systemConfig', () => ({
+  systemConfigApi: { getWatchlist: vi.fn().mockResolvedValue([]) },
+}));
+
 const mockStrategiesResponse = {
   enabled: true,
   strategies: [
@@ -105,6 +116,43 @@ function createDeferred<T>() {
 }
 
 describe('StockScreeningPage', () => {
+  it('opens a cached topic from the overview link and filters its stocks by watchlist and volume ratio', async () => {
+    getScreeningStatus.mockResolvedValue({ enabled: true, available: true });
+    getHotspots.mockResolvedValue({
+      enabled: true, provider: 'akshare', hotspotCount: 1, marketSessionDate: '2026-11-30',
+      hotspots: [{
+        topic: 'AI算力/液冷', heatScore: 78, tradeDate: '2026-11-30', observedAt: '2026-11-30T02:00:00Z',
+        heatChange: { delta: 3.5, previousHeatScore: 74.5, previousObservedAt: '2026-11-30T01:40:00Z' },
+      }],
+    });
+    getHotspotDetail.mockResolvedValue({
+      enabled: true, provider: 'akshare', topic: 'AI算力/液冷', route: [], stockCount: 4,
+      stocks: [
+        { code: '300308.SZ', name: '中际旭创', volumeRatio: 1.4 },
+        { code: '600519.SH', name: '示例标的 B', volumeRatio: 2 },
+        { code: 'SZ300502', name: '新易盛', volumeRatio: 3.2 },
+        { code: '300308', name: '重复别名', volumeRatio: 2.9 },
+      ],
+    });
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['SZ300308']);
+    render(<StockScreeningPage />, '/screening?topic=AI%E7%AE%97%E5%8A%9B%2F%E6%B6%B2%E5%86%B7#screening-hotspots');
+    expect(await screen.findByRole('link', { name: '查看 中际旭创' })).toHaveAttribute('href', '/securities/cn/300308');
+    expect(screen.getByText(/同日热度 \+3.5 分/)).toBeInTheDocument();
+    expect(getHotspotDetail).toHaveBeenCalledWith({ topic: 'AI算力/液冷', provider: 'akshare', refresh: false });
+    expect(systemConfigApi.getWatchlist).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '自选命中' }));
+    expect(await screen.findByText('自选')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '查看 新易盛' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '查看 中际旭创' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '放量异动' }));
+    expect(screen.getAllByRole('link', { name: /查看 (新易盛|示例标的 B)/ }).map((link) => link.textContent))
+      .toEqual(['新易盛', '示例标的 B']);
+    expect(screen.queryByRole('link', { name: '查看 中际旭创' })).not.toBeInTheDocument();
+    expect(screen.queryByText('重复别名')).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     enableScreening.mockReset();
     getScreeningStatus.mockReset();
@@ -117,6 +165,8 @@ describe('StockScreeningPage', () => {
     screenStocks.mockReset();
     startScreenTask.mockClear();
     getStrategies.mockResolvedValue(mockStrategiesResponse);
+    vi.mocked(systemConfigApi.getWatchlist).mockReset();
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue([]);
     getHotspotDetail.mockResolvedValue({
       enabled: true,
       provider: 'akshare',

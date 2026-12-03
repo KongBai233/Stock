@@ -15,9 +15,12 @@ import logging
 from typing import Optional
 import re
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, Depends
+from fastapi import APIRouter, File, HTTPException, Path, Query, Request, UploadFile, Depends
+from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
 
-from api.deps import get_system_config_service
+from api.deps import get_db, get_system_config_service
 
 from api.v1.schemas.stocks import (
     ExtractFromImageResponse,
@@ -25,6 +28,8 @@ from api.v1.schemas.stocks import (
     KLineData,
     StockHistoryResponse,
     StockQuote,
+    WatchlistDetailsItem,
+    WatchlistDetailsUpdate,
 )
 from api.v1.schemas.history import WatchlistRequest, WatchlistResponse
 from api.v1.schemas.common import ErrorResponse
@@ -41,6 +46,7 @@ from src.services.import_parser import (
 from src.services.stock_service import StockService
 from src.services.stock_list_parser import split_stock_list
 from src.services.system_config_service import SystemConfigService
+from src.storage import WatchlistDetailsRecord
 from data_provider.base import normalize_stock_code
 
 logger = logging.getLogger(__name__)
@@ -405,6 +411,53 @@ def remove_from_watchlist(
         )
 
 
+@router.get("/watchlist/details", response_model=list[WatchlistDetailsItem])
+def get_watchlist_details(
+    service: SystemConfigService = Depends(get_system_config_service),
+    db: Session = Depends(get_db),
+) -> list[WatchlistDetailsItem]:
+    """Return STOCK_LIST members in their configured order with optional annotations."""
+    codes = dict.fromkeys(_watchlist_match_key(code) for code in _read_watchlist_codes(service))
+    if not codes:
+        return []
+    records = db.scalars(
+        select(WatchlistDetailsRecord).where(WatchlistDetailsRecord.stock_code.in_(codes))
+    )
+    details = {record.stock_code: record for record in records}
+    return [
+        WatchlistDetailsItem(
+            stock_code=code,
+            group_name=details[code].group_name if code in details else None,
+            note=details[code].note if code in details else "",
+        )
+        for code in codes
+    ]
+
+
+@router.put("/watchlist/details/{stock_code}", response_model=WatchlistDetailsItem)
+def put_watchlist_details(
+    update: WatchlistDetailsUpdate,
+    stock_code: str = Path(max_length=32),
+    service: SystemConfigService = Depends(get_system_config_service),
+    db: Session = Depends(get_db),
+) -> WatchlistDetailsItem:
+    """Save annotations for an existing STOCK_LIST member through any equivalent code."""
+    key = _watchlist_match_key(stock_code)
+    if key not in {_watchlist_match_key(code) for code in _read_watchlist_codes(service)}:
+        raise HTTPException(
+            status_code=404,
+            detail={"error": "watchlist_member_not_found", "message": "该标的不在自选列表中"},
+        )
+    fields = {"group_name": update.group_name or None, "note": update.note}
+    db.execute(
+        sqlite_insert(WatchlistDetailsRecord)
+        .values(stock_code=key, **fields)
+        .on_conflict_do_update(index_elements=[WatchlistDetailsRecord.stock_code], set_=fields)
+    )
+    db.commit()
+    return WatchlistDetailsItem(stock_code=key, **fields)
+
+
 @router.get(
     "/{stock_code}/quote",
     response_model=StockQuote,
@@ -458,7 +511,10 @@ def get_stock_quote(stock_code: str) -> StockQuote:
             prev_close=result.get("prev_close"),
             volume=result.get("volume"),
             amount=result.get("amount"),
-            update_time=result.get("update_time")
+            update_time=result.get("update_time"),
+            provider_timestamp=result.get("provider_timestamp"),
+            is_stale=result.get("is_stale"),
+            source=result.get("source"),
         )
         
     except HTTPException:

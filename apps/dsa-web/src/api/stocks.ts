@@ -20,6 +20,35 @@ export type DailyHistory = {
   metadata?: { source?: string | null; upstreamSource?: string | null; providerVersion?: string | null; dataAsOf?: string | null; fetchedAt?: string | null; adjustment?: string | null; volumeUnit?: string | null; amountUnit?: string | null; quality?: string | null; freshness?: string | null; unavailableReason?: string | null; fallbackReason?: string | null };
 };
 
+export type WatchlistDetailsItem = {
+  stockCode: string;
+  groupName: string | null;
+  note: string;
+};
+
+type RawWatchlistDetailsItem = { stock_code: string; group_name: string | null; note: string };
+const toWatchlistItem = (row: RawWatchlistDetailsItem): WatchlistDetailsItem => ({
+  stockCode: row.stock_code, groupName: row.group_name, note: row.note,
+});
+
+type RawQuote = {
+  stock_name?: string | null;
+  current_price: number;
+  change_percent?: number | null;
+  provider_timestamp?: string | null;
+  is_stale?: boolean | null;
+  source?: string | null;
+};
+
+export type StockQuote = {
+  stockName?: string | null;
+  price: number;
+  changePercent?: number | null;
+  providerTimestamp?: string | null;
+  isStale?: boolean | null;
+  source?: string | null;
+};
+
 type RawHistory = {
   stock_code: string; stock_name?: string | null; period: string;
   data: Array<{ date: string; open: number; high: number; low: number; close: number; volume?: number | null; amount?: number | null; change_percent?: number | null }>;
@@ -27,8 +56,26 @@ type RawHistory = {
 };
 
 export const stocksApi = {
-  async dailyHistory(code: string): Promise<DailyHistory> {
-    const response = await apiClient.get(`/api/v1/stocks/${encodeURIComponent(code)}/history`, { params: { period: 'daily', days: 30 } });
+  async watchlistDetails(signal?: AbortSignal): Promise<WatchlistDetailsItem[]> {
+    const { data } = await apiClient.get<RawWatchlistDetailsItem[]>('/api/v1/stocks/watchlist/details', { signal });
+    return data.map(toWatchlistItem);
+  },
+  async saveWatchlistDetails(row: WatchlistDetailsItem): Promise<WatchlistDetailsItem> {
+    const { data } = await apiClient.put<RawWatchlistDetailsItem>(
+      `/api/v1/stocks/watchlist/details/${encodeURIComponent(row.stockCode)}`,
+      { group_name: row.groupName, note: row.note },
+    );
+    return toWatchlistItem(data);
+  },
+  async quote(code: string, signal?: AbortSignal): Promise<StockQuote> {
+    const { data } = await apiClient.get<RawQuote>(`/api/v1/stocks/${encodeURIComponent(code)}/quote`, { signal });
+    return {
+      stockName: data.stock_name, price: data.current_price, changePercent: data.change_percent,
+      providerTimestamp: data.provider_timestamp, isStale: data.is_stale, source: data.source,
+    };
+  },
+  async dailyHistory(code: string, days = 30): Promise<DailyHistory> {
+    const response = await apiClient.get(`/api/v1/stocks/${encodeURIComponent(code)}/history`, { params: { period: 'daily', days } });
     const raw = response.data as RawHistory;
     const m = raw.metadata;
     return {

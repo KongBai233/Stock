@@ -300,6 +300,45 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         self.assertTrue(hasattr(provider, "stock_board_industry_name_em"))
         self.assertEqual(discover.call_args.kwargs["top"], 3)
 
+    def test_hotspot_observations_compare_only_same_session_and_keep_retained_dates(self) -> None:
+        def at(timestamp: str) -> datetime:
+            return datetime.fromisoformat(timestamp + "+00:00")
+
+        def snapshot(timestamp: str, heat: float, *, source: str = "eastmoney_concept",
+                     provider_used: str = "fixture-provider", retain_second: bool = False) -> dict:
+            rows = [{"topic": "算力", "source": source, "heat_score": heat}]
+            if retain_second:
+                rows.append({"topic": "机器人", "source": source, "heat_score": 66})
+            return screening_service._write_screening_hotspot_cache({
+                "provider": "akshare", "provider_used": provider_used, "hotspots": rows, "hotspot_count": len(rows),
+            }, observed_at=at(timestamp))
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"SCREENING_DATA_DIR": tmpdir}):
+            first = snapshot("2026-11-30T01:45:00", 71, retain_second=True)
+            second = snapshot("2026-11-30T02:15:00", 76)
+            self.assertNotIn("heat_change", first["hotspots"][0])
+            self.assertEqual(second["hotspots"][0]["trade_date"], "2026-11-30")
+            self.assertEqual(second["hotspots"][0]["heat_change"], {
+                "delta": 5, "previous_heat_score": 71, "previous_observed_at": "2026-11-30T01:45:00+00:00",
+            })
+            saved = screening_service._load_screening_hotspot_cache(provider="akshare", top=2)
+            self.assertTrue(saved["hotspots"][1]["retained_from_cache"])
+            self.assertEqual(saved["hotspots"][1]["observed_at"], "2026-11-30T01:45:00+00:00")
+            self.assertNotIn("heat_change", saved["hotspots"][1])
+
+            older = snapshot("2026-11-30T02:00:00", 84)
+            self.assertNotIn("heat_change", older["hotspots"][0])
+            saved = screening_service._load_screening_hotspot_cache(provider="akshare", top=1)
+            self.assertEqual(saved["hotspots"][0]["heat_score"], 76)
+
+            new_day = snapshot("2026-12-01T01:45:00", 77)
+            source_change = snapshot("2026-12-01T02:00:00", 85, source="eastmoney_industry")
+            provider_change = snapshot("2026-12-01T02:10:00", 89, source="eastmoney_industry", provider_used="other-provider")
+            after_hours = snapshot("2026-12-01T08:00:00", 90, source="eastmoney_industry", provider_used="other-provider")
+            for result in (new_day, source_change, provider_change, after_hours):
+                self.assertNotIn("heat_change", result["hotspots"][0])
+            self.assertIsNone(after_hours["hotspots"][0]["trade_date"])
+
     def test_hotspots_default_provider_uses_dsa_eastmoney_provider(self) -> None:
         provider_name, provider = screening_service._resolve_hotspot_provider("")
 

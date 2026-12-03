@@ -132,6 +132,10 @@ export type ScreeningHotspot = {
   sourceErrors?: string[];
   stale?: boolean;
   staleAgeHours?: number | null;
+  observedAt?: string | null;
+  tradeDate?: string | null;
+  retainedFromCache?: boolean;
+  heatChange?: { delta: number; previousHeatScore: number; previousObservedAt: string };
 };
 
 export type ScreeningHotspotRouteItem = {
@@ -193,6 +197,8 @@ export type ScreeningHotspotsResponse = {
   fallbackUsed?: boolean;
   cacheUsed?: boolean;
   cachedAt?: string | null;
+  snapshotAt?: string | null;
+  marketSessionDate?: string | null;
   sourceErrors?: string[];
   stale?: boolean;
   staleAgeHours?: number | null;
@@ -409,7 +415,7 @@ export const screeningApi = {
     return toCamelCase<ScreeningStrategiesResponse>(response.data);
   },
 
-  async getHotspots(payload: { provider?: string; top?: number; refresh?: boolean; includeDetails?: boolean } = {}): Promise<ScreeningHotspotsResponse> {
+  async getHotspots(payload: { provider?: string; top?: number; refresh?: boolean; includeDetails?: boolean } = {}, signal?: AbortSignal): Promise<ScreeningHotspotsResponse> {
     const response = await apiClient.get<Record<string, unknown>>('/api/v1/screening/hotspots', {
       params: {
         provider: payload.provider || 'akshare',
@@ -418,6 +424,7 @@ export const screeningApi = {
         include_details: payload.includeDetails ?? false,
       },
       timeout: SCREENING_REQUEST_TIMEOUT_MS,
+      ...(signal ? { signal } : {}),
     });
     const normalized = toCamelCase<ScreeningHotspotsResponse>(response.data);
     if (normalized.details) {

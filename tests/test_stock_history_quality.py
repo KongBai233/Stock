@@ -97,6 +97,18 @@ def test_freshness_after_close_requires_the_session_of_that_day(monkeypatch):
     assert _freshness('2026-11-12') == 'stale'
 
 
+def test_hong_kong_history_uses_its_own_closing_session(monkeypatch):
+    _freeze_clock(monkeypatch, datetime.datetime(2026, 11, 13, 15, 30, tzinfo=CST))
+    frame = pd.DataFrame([dict(date='2026-11-12', open=10, high=12, low=9, close=11)])
+    frame.attrs['history_metadata'] = {"quality": "available"}
+    with patch('data_provider.base.DataFetcherManager') as manager, \
+            patch('src.services.stock_service.StockRepository'):
+        manager.return_value.get_daily_data.return_value = (frame, 'fixture')
+        result = StockService().get_history_data('00700.HK')
+    assert result['metadata']['freshness'] == 'current'
+    assert _freshness('2026-11-12') == 'stale'
+
+
 def test_freshness_before_the_open_accepts_the_previous_completed_session(monkeypatch):
     _freeze_clock(monkeypatch, datetime.datetime(2026, 11, 13, 8, 30, tzinfo=CST))
     assert _freshness('2026-11-12') == 'current'

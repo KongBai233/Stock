@@ -22,6 +22,7 @@ from contextvars import ContextVar
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -30,6 +31,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from src.config import Config, get_configured_llm_models, normalize_llm_channel_api_surface
+from src.services.market_monitor_schedule import ExchangeCalendarAdapter
 from src.services.screening import REFERENCE_PROJECT, REFERENCE_REVISION, __version__ as SCREENING_VERSION
 from src.services.screening import hotspot as screening_hotspot
 from src.services.screening.config import Config as ScreeningPipelineConfig
@@ -53,6 +55,7 @@ DSA_SCREENING_SNAPSHOT_SOURCE_PRIORITY_WITH_TUSHARE = "tushare,sina,efinance,aks
 DSA_SCREENING_CANDIDATE_CONTEXT_PROVIDERS = "news,fund_flow,announcement,quote"
 DSA_SCREENING_DATA_DIR = Path("data") / "screening"
 DSA_SCREENING_HOTSPOT_CACHE_PATH = DSA_SCREENING_DATA_DIR / "hotspots.json"
+_HOTSPOT_CACHE_LOCK = threading.Lock()
 DSA_SCREENING_HOTSPOT_HISTORY_PATH = DSA_SCREENING_DATA_DIR / "hotspot.history.jsonl"
 DSA_SCREENING_MIN_HOTSPOT_CACHE_COUNT = 3
 DSA_SCREENING_HOTSPOT_DETAIL_CACHE_TTL_SECONDS = 30 * 60
@@ -302,6 +305,7 @@ def _load_screening_hotspot_cache(*, provider: str, top: int) -> Optional[Dict[s
         "hotspot_count": len(selected),
         "cache_used": True,
         "cached_at": raw.get("cached_at") or payload.get("cached_at"),
+        "market_session_date": _hotspot_market_dates(datetime.now(timezone.utc))[0],
     })
     cached["source_errors"] = list(cached.get("source_errors") or [])
     return _remove_non_finite_json_values(cached)
@@ -638,68 +642,146 @@ def _enrich_hotspot_rows_from_provider(rows: List[Any], provider: Any, *, top: i
     return enriched
 
 
-def _write_screening_hotspot_cache(payload: Dict[str, Any]) -> None:
+@lru_cache(maxsize=1)
+def _hotspot_calendar() -> ExchangeCalendarAdapter:
+    return ExchangeCalendarAdapter()
+
+
+def _hotspot_market_dates(at: datetime) -> Tuple[Optional[str], Optional[str]]:
+    """Return the latest opened session and the session for an in-hours observation."""
+    try:
+        calendar = _hotspot_calendar()
+        local_day = calendar.local_date("cn", at)
+        session = calendar.session_for_date("cn", local_day)
+        if session and at >= session.opens_at:
+            date_text = session.session_date.isoformat()
+            return date_text, date_text if at <= session.closes_at else None
+        previous = calendar.previous_session("cn", local_day)
+        return previous.session_date.isoformat() if previous else None, None
+    except Exception as exc:
+        logger.debug("Screening hotspot session dates unavailable: %s", exc)
+        return None, None
+
+
+def _hotspot_observations(
+    payload: Dict[str, Any],
+    previous: Optional[Dict[str, Any]],
+    *,
+    at: datetime,
+    trade_date: Optional[str],
+) -> List[Any]:
+    """Attach changes only to comparable observations in the current trading session."""
+    previous = previous or {}
+    provider_used = _env_text(payload.get("provider_used"))
+    comparable = (
+        trade_date is not None and provider_used
+        and provider_used == previous.get("provider_used")
+        and payload.get("provider") == previous.get("provider")
+        and not payload.get("fallback_used") and not previous.get("fallback_used")
+        and not previous.get("stale")
+    )
+    previous_rows = {
+        (_hotspot_topic_from_row(row), _env_text(row.get("source"))): row
+        for row in (previous.get("hotspots") or [])
+        if isinstance(row, dict) and isinstance(row.get("source"), str)
+    } if comparable else {}
+    stamped = []
+    for raw in payload.get("hotspots") or []:
+        if not isinstance(raw, dict):
+            stamped.append(raw)
+            continue
+        row = dict(raw)
+        row.pop("heat_change", None)
+        if not row.get("stale") and not row.get("retained_from_cache") and row.get("quality_status") not in ("stale", "failed"):
+            row.update(observed_at=at.isoformat(), trade_date=trade_date)
+            source = _env_text(row.get("source"))
+            prior = previous_rows.get((_hotspot_topic_from_row(row), source)) if source else None
+            if prior and prior.get("trade_date") == trade_date and not (
+                prior.get("stale") or prior.get("fallback_used") or prior.get("retained_from_cache")
+                or prior.get("quality_status") in ("stale", "failed")
+                or row.get("fallback_used")
+            ):
+                time_before = _parse_cache_datetime(prior.get("observed_at"))
+                heat_before = _safe_float(prior.get("heat_score"))
+                heat = _safe_float(row.get("heat_score"))
+                if time_before and time_before < at and heat_before is not None and heat is not None:
+                    row["heat_change"] = {
+                        "delta": heat - heat_before,
+                        "previous_heat_score": heat_before,
+                        "previous_observed_at": time_before.isoformat(),
+                    }
+        stamped.append(row)
+    return stamped
+
+
+def _write_screening_hotspot_cache(payload: Dict[str, Any], *, observed_at: datetime) -> Dict[str, Any]:
     cache_path = _screening_hotspot_cache_path()
+    date_text, trade_date = _hotspot_market_dates(observed_at)
+    cached_at = observed_at.isoformat()
+    snapshot = {**payload, "snapshot_at": cached_at, "market_session_date": date_text}
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cached_at = _utc_now_iso()
-        cache_payload = dict(payload)
-        cache_payload["cache_used"] = False
-        cache_payload["cached_at"] = cached_at
-        current_hotspots = cache_payload.get("hotspots")
-        if not isinstance(current_hotspots, list):
-            current_hotspots = []
-            cache_payload["hotspots"] = current_hotspots
-        existing_payload = _load_screening_hotspot_cache_payload_for_write(cache_path)
-        if isinstance(existing_payload, dict):
+        with _HOTSPOT_CACHE_LOCK:
+            existing_payload = _load_screening_hotspot_cache_payload_for_write(cache_path) or {}
+            current_hotspots = _hotspot_observations(
+                payload, existing_payload, at=observed_at, trade_date=trade_date,
+            )
+            snapshot["hotspots"] = current_hotspots
+            prior_observed_at = _parse_cache_datetime(existing_payload.get("snapshot_at"))
+            if prior_observed_at and prior_observed_at > observed_at:
+                return snapshot
+            cache_payload = {**snapshot, "cache_used": False, "cached_at": cached_at}
             existing_provider = _env_text(existing_payload.get("provider"))
             current_provider = _env_text(cache_payload.get("provider"))
             existing_hotspots = existing_payload.get("hotspots")
-            if (
-                isinstance(existing_hotspots, list)
-                and existing_hotspots
-                and (not current_provider or not existing_provider or existing_provider == current_provider)
+            if isinstance(existing_hotspots, list) and (
+                not current_provider or not existing_provider or existing_provider == current_provider
             ):
-                merged_hotspots = _merge_screening_hotspot_cache_rows(current_hotspots, existing_hotspots)
-                if len(merged_hotspots) > len(current_hotspots):
-                    cache_payload["hotspots"] = merged_hotspots
-                    cache_payload["hotspot_count"] = len(merged_hotspots)
-                    cache_payload["details"] = _merge_screening_hotspot_cache_details(
-                        cache_payload.get("details"),
-                        existing_payload.get("details"),
+                merged = _merge_screening_hotspot_cache_rows(
+                    current_hotspots, existing_hotspots, existing_cached_at=existing_payload.get("cached_at"),
+                )
+                if len(merged) > len(current_hotspots):
+                    cache_payload.update(
+                        hotspots=merged,
+                        hotspot_count=len(merged),
+                        details=_merge_screening_hotspot_cache_details(
+                            cache_payload.get("details"), existing_payload.get("details"),
+                        ),
                     )
-        cache_path.write_text(
-            json.dumps(
-                {
+            record = {
+                "schema_version": 2,
+                "generated_at": cached_at,
+                "cached_at": cached_at,
+                "metadata": {
                     "schema_version": 2,
-                    "generated_at": cached_at,
-                    "cached_at": cached_at,
-                    "metadata": {
-                        "schema_version": 2,
-                        "asset_type": "hotspot_cache",
-                        "provider": cache_payload.get("provider"),
-                        "provider_used": cache_payload.get("provider_used"),
-                        "row_count": len(cache_payload.get("hotspots") or []),
-                        "source_errors": _list_text_values(cache_payload.get("source_errors")),
-                    },
-                    "hotspots": cache_payload.get("hotspots") or [],
-                    "payload": cache_payload,
+                    "asset_type": "hotspot_cache",
+                    "provider": cache_payload.get("provider"),
+                    "provider_used": cache_payload.get("provider_used"),
+                    "row_count": len(cache_payload.get("hotspots") or []),
+                    "source_errors": _list_text_values(cache_payload.get("source_errors")),
                 },
-                ensure_ascii=False,
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
+                "hotspots": cache_payload.get("hotspots") or [],
+                "payload": cache_payload,
+            }
+            temporary = cache_path.with_name(f".{cache_path.name}.{uuid.uuid4().hex}.tmp")
+            try:
+                temporary.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+                temporary.replace(cache_path)
+            finally:
+                temporary.unlink(missing_ok=True)
     except Exception as exc:
         logger.warning("Failed to write Screening hotspot cache to %s: %s", cache_path, exc)
+    return snapshot
 
 
-def _merge_screening_hotspot_cache_rows(current_rows: List[Any], existing_rows: List[Any]) -> List[Any]:
+def _merge_screening_hotspot_cache_rows(
+    current_rows: List[Any], existing_rows: List[Any], *, existing_cached_at: Optional[str] = None,
+) -> List[Any]:
     merged: List[Any] = []
     seen_topics: set[str] = set()
     target_count = max(len(current_rows), len(existing_rows))
 
-    def append_rows(rows: List[Any]) -> None:
+    def append_rows(rows: List[Any], *, retained: bool = False) -> None:
         for row in rows:
             if isinstance(row, dict):
                 topic = _hotspot_topic_from_row(row)
@@ -707,14 +789,22 @@ def _merge_screening_hotspot_cache_rows(current_rows: List[Any], existing_rows: 
                     if topic in seen_topics:
                         continue
                     seen_topics.add(topic)
-                merged.append(dict(row))
+                item = dict(row)
+                if retained:
+                    if existing_cached_at and not any(
+                        item.get(field) for field in ("retained_from_cache", "observed_at", "cached_at")
+                    ):
+                        item["cached_at"] = existing_cached_at
+                    item["retained_from_cache"] = True
+                    item.pop("heat_change", None)
+                merged.append(item)
                 continue
             if row in merged:
                 continue
             merged.append(row)
 
     append_rows(current_rows)
-    append_rows(existing_rows)
+    append_rows(existing_rows, retained=True)
     return merged[:target_count]
 
 
@@ -1075,13 +1165,29 @@ class ScreeningService:
             "hotspots": selected,
             "hotspot_count": len(selected),
         }
+        observed_at = datetime.now(timezone.utc)
         if selected and include_details:
             payload = self._prefetch_hotspot_details(payload, provider=provider_name, refresh=False)
-        if selected:
+        if selected and not payload["stale"]:
             cache_payload = dict(payload)
             cache_payload["hotspots"] = cache_rows
             cache_payload["hotspot_count"] = len(cache_rows)
-            _write_screening_hotspot_cache(cache_payload)
+            snapshot = _write_screening_hotspot_cache(cache_payload, observed_at=observed_at)
+            payload.update(
+                hotspots=snapshot["hotspots"][:top_count],
+                snapshot_at=snapshot["snapshot_at"],
+                market_session_date=snapshot["market_session_date"],
+            )
+        elif selected:
+            cached = _load_screening_hotspot_cache(provider=provider_name, top=top_count)
+            if cached is not None:
+                payload.update(
+                    hotspots=cached["hotspots"],
+                    hotspot_count=cached["hotspot_count"],
+                    cached_at=cached["cached_at"],
+                    market_session_date=cached.get("market_session_date"),
+                    cache_used=True,
+                )
         return payload
 
     def _prefetch_hotspot_details(self, payload: Dict[str, Any], *, provider: str, refresh: bool) -> Dict[str, Any]:

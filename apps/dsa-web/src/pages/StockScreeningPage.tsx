@@ -26,7 +26,7 @@ import {
   Utensils,
   Wrench,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   screeningApi,
   type ScreeningCandidate,
@@ -39,6 +39,10 @@ import {
 } from '../api/screening';
 import { formatParsedApiError, getParsedApiError, toApiErrorMessage, type ParsedApiError } from '../api/error';
 import { AppPage, Button, InlineAlert, Select } from '../components/common';
+import HotspotObservation from '../components/watchlist/HotspotObservation';
+import HotspotStocks from '../components/watchlist/HotspotStocks';
+import SequoiaCandidates from '../components/watchlist/SequoiaCandidates';
+import { formatHotspotObservationTime } from '../utils/hotspotObservation';
 
 const MARKETS = [{ id: 'cn', label: 'A 股' }];
 const SCREEN_TASK_STORAGE_KEY = 'dsa.screening.activeScreenTask.v1';
@@ -194,14 +198,6 @@ const HOTSPOT_STAGE_LABELS: Record<string, string> = {
   weakening: '降温退潮',
 };
 
-const HOTSPOT_ROLE_LABELS: Record<string, string> = {
-  core_leader: '核心龙头',
-  follower: '助攻',
-  laggard: '掉队',
-  leader: '核心龙头',
-  secondary: '补涨',
-};
-
 const HOTSPOT_MISSING_FIELD_LABELS: Record<string, string> = {
   canonical_topic: '标准题材',
   hotspot_constituents: '概念股列表',
@@ -219,14 +215,6 @@ const getHotspotStageLabel = (value: unknown) => {
     return '';
   }
   return HOTSPOT_STAGE_LABELS[text.toLowerCase()] || text;
-};
-
-const getHotspotRoleLabel = (value: unknown) => {
-  const text = String(value || '').trim();
-  if (!text) {
-    return '概念股';
-  }
-  return HOTSPOT_ROLE_LABELS[text.toLowerCase()] || text;
 };
 
 const getHotspotQualityLabel = (value: unknown) => {
@@ -729,30 +717,6 @@ const getHotspotSampleText = (item: ScreeningHotspot) => {
   return `覆盖 ${item.sampleStockCount} 股`;
 };
 
-const formatStockChangeText = (value: unknown) => {
-  const formatted = formatNumber(value);
-  return formatted === '-' ? '暂无行情' : `${formatted}%`;
-};
-
-const formatHotspotUpdatedAt = (value: string | null) => {
-  if (!value) {
-    return '待刷新';
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
-};
-
 const getHotspotStrength = (item: ScreeningHotspot, index: number) => {
   const heat = Number(item.heatScore ?? 0);
   const changePct = Number(item.changePct ?? 0);
@@ -789,20 +753,13 @@ const getHotspotIcon = (topic: string) => {
   return match || { icon: Activity, className: 'bg-cyan/10 text-cyan' };
 };
 
-const MiniSparkline: React.FC<{ score?: number | null; selected?: boolean }> = ({ score, selected }) => {
-  const normalizedScore = Number.isFinite(Number(score)) ? Math.max(0, Math.min(100, Number(score))) : 65;
-  const lift = Math.max(0, Math.min(16, normalizedScore / 7));
-  const path = `M2 35 C12 ${32 - lift / 4}, 16 ${34 - lift / 2}, 24 ${28 - lift / 3} S38 ${29 - lift}, 46 ${23 - lift / 2} S62 ${24 - lift}, 72 ${16 - lift / 3} S86 ${15 - lift}, 94 ${7}`;
-  return (
-    <svg className="h-8 w-20" viewBox="0 0 96 40" aria-hidden="true">
-      <path d={`${path} L94 40 L2 40 Z`} fill={selected ? 'rgba(249,115,22,0.14)' : 'rgba(59,130,246,0.12)'} />
-      <path d={path} fill="none" stroke={selected ? '#f97316' : '#3b82f6'} strokeLinecap="round" strokeWidth="2" />
-    </svg>
-  );
-};
+const EMPTY_HOTSPOTS: ScreeningHotspot[] = [];
 
 const StockScreeningPage: React.FC = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [entryTopic] = useState(() => params.get('topic')?.trim() || '');
+  const entryTopicRef = useRef(entryTopic);
   const [restoredTask] = useState<PersistedScreenTask | null>(() => readPersistedScreenTask());
   const [enabled, setEnabled] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -811,9 +768,11 @@ const StockScreeningPage: React.FC = () => {
   const [strategies, setStrategies] = useState<ScreeningStrategy[]>([]);
   const [maxResults, setMaxResults] = useState(restoredTask?.maxResults || 3);
   const [candidates, setCandidates] = useState<ScreeningCandidate[]>([]);
-  const [hotspots, setHotspots] = useState<ScreeningHotspot[]>([]);
-  const [hotspotsUpdatedAt, setHotspotsUpdatedAt] = useState<string | null>(null);
-  const [hotspotsExpanded, setHotspotsExpanded] = useState(false);
+  const [hotspotSnapshot, setHotspotSnapshot] = useState<ScreeningHotspotsResponse>();
+  const hotspots = hotspotSnapshot?.hotspots ?? EMPTY_HOTSPOTS;
+  const snapshotTime = hotspotSnapshot?.snapshotAt ?? hotspotSnapshot?.cachedAt;
+  const snapshotDate = snapshotTime ? new Date(snapshotTime) : undefined;
+  const [hotspotsExpanded, setHotspotsExpanded] = useState(() => Boolean(entryTopic) || params.has('hotspots'));
   const [selectedHotspotTopic, setSelectedHotspotTopic] = useState<string | null>(null);
   const selectedHotspotTopicRef = useRef<string | null>(null);
   const hotspotDetailRequestIdRef = useRef(0);
@@ -966,11 +925,11 @@ const StockScreeningPage: React.FC = () => {
         ...hotspotDetailsByTopicRef.current,
         ...nextDetails,
       };
-      const currentTopic = selectedHotspotTopicRef.current;
+      const currentTopic = selectedHotspotTopicRef.current || entryTopicRef.current;
       const retainedTopic = Boolean(currentTopic && nextHotspots.some((item) => item.topic === currentTopic));
       const nextTopic = retainedTopic ? currentTopic : null;
-      setHotspots(nextHotspots);
-      setHotspotsUpdatedAt(result.cachedAt || (nextHotspots.length > 0 ? new Date().toISOString() : null));
+      setHotspotSnapshot(result);
+      if (retainedTopic) entryTopicRef.current = '';
       setSelectedHotspotTopic(nextTopic);
       selectedHotspotTopicRef.current = nextTopic;
       setHotspotDetailError('');
@@ -987,6 +946,8 @@ const StockScreeningPage: React.FC = () => {
       }
       if (nextHotspots.length === 0) {
         setHotspotError(formatHotspotEmptyMessage(result));
+      } else if (!retainedTopic && entryTopicRef.current) {
+        setHotspotError('当前快照中没有该题材，可以选择其他题材或刷新热点。');
       }
     } catch (err) {
       setHotspotError(toApiErrorMessage(err, '热点题材加载失败，请稍后重试。'));
@@ -996,6 +957,7 @@ const StockScreeningPage: React.FC = () => {
   }, [loadHotspotDetail]);
 
   const handleHotspotSelect = useCallback((topic: string) => {
+    entryTopicRef.current = '';
     selectedHotspotTopicRef.current = topic;
     setSelectedHotspotTopic(topic);
     const cachedDetail = hotspotDetailsByTopicRef.current[topic];
@@ -1015,6 +977,7 @@ const StockScreeningPage: React.FC = () => {
     setHotspotsExpanded((expanded) => {
       const nextExpanded = !expanded;
       if (!nextExpanded) {
+        entryTopicRef.current = '';
         selectedHotspotTopicRef.current = null;
         setSelectedHotspotTopic(null);
         setHotspotDetail(null);
@@ -1290,7 +1253,8 @@ const StockScreeningPage: React.FC = () => {
 
       {error ? <InlineAlert variant="danger" title="调用失败" message={error} /> : null}
 
-      <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
+      {enabled && <SequoiaCandidates />}
+      <section id="screening-hotspots" className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-500/10 text-orange-500 shadow-[0_10px_30px_rgba(249,115,22,0.16)]">
@@ -1324,8 +1288,8 @@ const StockScreeningPage: React.FC = () => {
               </Button>
               ) : null}
             </div>
-            {hotspotsUpdatedAt ? (
-              <p className="text-xs text-secondary-text">更新于 {formatHotspotUpdatedAt(hotspotsUpdatedAt)}</p>
+            {snapshotDate && Number.isFinite(snapshotDate.valueOf()) ? (
+              <p className="text-xs text-secondary-text">快照于 {formatHotspotObservationTime(snapshotDate, 'zh-CN')}</p>
             ) : null}
           </div>
         </div>
@@ -1356,6 +1320,7 @@ const StockScreeningPage: React.FC = () => {
                     : 'border-border/80 bg-card hover:-translate-y-0.5 hover:border-orange-300/70 hover:shadow-soft-card'
                 }`}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => handleHotspotSelect(item.topic)}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -1381,13 +1346,10 @@ const StockScreeningPage: React.FC = () => {
                     {formatNumber(item.heatScore, 0)}
                   </span>
                 </div>
-                <div className="mt-4 grid max-w-[72%] gap-1 text-[11px] text-secondary-text">
+                <div className="mt-4 grid gap-1 text-[11px] text-secondary-text">
                   <span>涨跌幅 <strong className="font-semibold text-foreground">{formatHotspotMetric(item.changePct)}%</strong></span>
-                  <span>趋势 <strong className="font-semibold text-foreground">{formatHotspotMetric(item.trendScore)}</strong> · 持续 <strong className="font-semibold text-foreground">{formatHotspotMetric(item.persistenceScore)}</strong></span>
                   <span>{getHotspotSampleText(item)} · 龙头 {getHotspotLeadersText(item)}</span>
-                </div>
-                <div className="absolute bottom-3 right-3 opacity-95 transition-transform group-hover:scale-105">
-                  <MiniSparkline score={item.heatScore} selected={selected} />
+                  <HotspotObservation row={item} snapshot={hotspotSnapshot} />
                 </div>
               </button>
               );
@@ -1498,40 +1460,7 @@ const StockScreeningPage: React.FC = () => {
                     ))}
                   </div>
                 </div>
-                <div>
-                  <p className="mb-2 text-xs font-semibold text-secondary-text">概念股</p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {(hotspotDetail.stocks || []).slice(0, 10).map((stock) => (
-                      <div key={`${stock.code || stock.name}`} className="rounded-lg border border-border/70 bg-card/80 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-foreground">{stock.name || stock.code || '-'}</p>
-                            <p className="mt-1 text-[11px] text-secondary-text">{stock.code || '-'}</p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <span className="rounded-full bg-cyan/10 px-2 py-1 text-[11px] font-semibold text-cyan">
-                              {getHotspotRoleLabel(stock.role)}
-                            </span>
-                            {stock.code ? (
-                              <button
-                                type="button"
-                                aria-label={`分析 ${stock.name || stock.code}`}
-                                className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan/30 bg-cyan/10 px-2 text-[11px] font-semibold text-cyan transition-colors hover:border-cyan hover:bg-cyan/15 hover:text-foreground"
-                                onClick={() => handleAnalyzeHotspotStock(stock)}
-                              >
-                                <Play className="h-3 w-3" />
-                                分析
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                        <p className="mt-2 text-[11px] text-secondary-text">
-                          涨跌幅 {formatStockChangeText(stock.changePct)} · 热度 {formatNumber(stock.hotStockScore, 0)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <HotspotStocks detail={hotspotDetail} onAnalyze={handleAnalyzeHotspotStock} />
               </div>
             ) : null}
           </div>

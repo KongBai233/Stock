@@ -67,8 +67,8 @@ from src.utils.sniper_points import extract_sniper_points, parse_sniper_value
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
-CURRENT_SCHEMA_VERSION = "2026-11-22-paper-acceptance-window"
-CURRENT_SCHEMA_DESCRIPTION = "Stock Desk paper acceptance validation records created through SQLAlchemy metadata.create_all"
+CURRENT_SCHEMA_VERSION = "2026-12-03-sequoia-screening-candidates"
+CURRENT_SCHEMA_DESCRIPTION = "Sequoia-X screening candidate storage created through SQLAlchemy metadata.create_all"
 INTELLIGENCE_ITEM_NULL_SCOPE_VALUE = "__dsa_null_scope__"
 
 # SQLAlchemy ORM 基类
@@ -123,6 +123,16 @@ class DatabaseSchemaMigration(Base):
     version = Column(String(64), primary_key=True)
     description = Column(String(255), nullable=False)
     applied_at = Column(DateTime, default=datetime.now, nullable=False, index=True)
+
+
+class WatchlistDetailsRecord(Base):
+    """Annotations for a canonical STOCK_LIST member."""
+
+    __tablename__ = "watchlist_details"
+
+    stock_code = Column(String(32), primary_key=True)
+    group_name = Column(String(40), nullable=True)
+    note = Column(String(240), nullable=False)
 
 
 class StockDaily(Base):
@@ -326,6 +336,23 @@ class FundamentalSnapshot(Base):
 
     def __repr__(self) -> str:
         return f"<FundamentalSnapshot(query_id={self.query_id}, code={self.code})>"
+
+
+class SequoiaCandidate(Base):
+    """An imported, date-stamped Sequoia-X observation and its review state."""
+
+    __tablename__ = "sequoia_candidates"
+    __table_args__ = (UniqueConstraint("run_date", "code", "strategy", name="uq_sequoia_candidate_identity"),)
+
+    id = Column(Integer, primary_key=True)
+    run_date = Column(Date, nullable=False)
+    code = Column(String(6), nullable=False)
+    name = Column(String(80), nullable=False)
+    strategy = Column(String(80), nullable=False)
+    score = Column(Float)
+    reason = Column(Text, nullable=False)
+    source = Column(String(80), nullable=False)
+    ignored = Column(Boolean, nullable=False, default=False)
 
 
 class ScreeningRun(Base):

@@ -7,6 +7,8 @@ import { portfolioApi } from '../api/portfolio';
 import { Card, Loading, PageHeader } from '../components/common';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import { getMarketPhaseLabel } from '../utils/marketPhase';
+import WatchlistOverview from '../components/watchlist/WatchlistOverview';
+import HotspotsOverview from '../components/watchlist/HotspotsOverview';
 
 async function readOverview() {
   return Promise.allSettled([
@@ -86,6 +88,8 @@ export default function TodayOverviewPage() {
           setRefresh((previous) => previous + 1);
         }}>{tr('刷新', 'Refresh')}</button>
       } />
+      <HotspotsOverview refresh={refresh} />
+      <WatchlistOverview refresh={refresh} />
       {!snapshot ? <Loading label={tr('正在加载总览', 'Loading overview')} /> : <>
         <Card className="min-w-0">
           <h2 className="mb-3 font-semibold">{priorityLabel}</h2>
