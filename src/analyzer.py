@@ -3120,8 +3120,14 @@ class GeminiAnalyzer:
         requested_temperature = generation_config.get('temperature', 0.7)
         requested_timeout = generation_config.get("timeout")
 
-        models_to_try = [config.litellm_model] + (config.litellm_fallback_models or [])
-        models_to_try = [m for m in models_to_try if m]
+        requested_model = str(generation_config.get("model") or "").strip()
+        if requested_model:
+            # Explicit model pin (e.g. strict 3+1 consensus opinions/judge) must
+            # never silently fall back to another configured model/provider.
+            models_to_try = [requested_model]
+        else:
+            models_to_try = [config.litellm_model] + (config.litellm_fallback_models or [])
+            models_to_try = [m for m in models_to_try if m]
 
         use_channel_router = self._has_channel_config(config)
 

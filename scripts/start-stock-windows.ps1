@@ -195,10 +195,32 @@ if ($needsBuild) {
 }
 
 # ---------------------------------------------------------------- 后台拉起（脱离父会话/Job Object）
-Write-Step "正在启动 Stock 服务（$($script:BaseUrl)）..."
+function Test-MonitorEnabledInEnv {
+    $envFile = Join-Path $script:ProjectRoot '.env'
+    if (-not (Test-Path $envFile)) { return $false }
+    foreach ($rawLine in (Get-Content -Path $envFile -ErrorAction SilentlyContinue)) {
+        $line = $rawLine.Trim()
+        if (-not $line -or $line.StartsWith('#')) { continue }
+        if ($line -match '^(STOCK_DESK_MONITOR_ENABLED|AGENT_EVENT_MONITOR_ENABLED)\s*=\s*[''"]?(true|1|yes|on)[''"]?\s*$') {
+            return $true
+        }
+    }
+    return $false
+}
+
+$useRuntimeScheduler = Test-MonitorEnabledInEnv
+if ($useRuntimeScheduler) {
+    Write-Step "检测到后台监控已启用，以 uvicorn 模式启动 Stock 服务并拉起后台调度器（$($script:BaseUrl)）..."
+    $pyArgsStr = "-m uvicorn api.app:app --host $BindHost --port $Port"
+    $pyArgsArr = @('-m', 'uvicorn', 'api.app:app', '--host', $BindHost, '--port', "$Port")
+} else {
+    Write-Step "正在启动 Stock 服务（$($script:BaseUrl)）..."
+    $pyArgsStr = "main.py --serve-only --host $BindHost --port $Port"
+    $pyArgsArr = @('main.py', '--serve-only', '--host', $BindHost, '--port', "$Port")
+}
 $autoBuildVal = if ($needsBuild) { 'true' } else { 'false' }
 $launcherPid = 0
-$cmdLine = "cmd.exe /c `"set WEBUI_AUTO_BUILD=$autoBuildVal&& `"$($script:PythonExe)`" main.py --serve-only --host $BindHost --port $Port > `"$($script:OutLog)`" 2> `"$($script:ErrLog)`"`""
+$cmdLine = "cmd.exe /c `"set WEBUI_AUTO_BUILD=$autoBuildVal&& `"$($script:PythonExe)`" $pyArgsStr > `"$($script:OutLog)`" 2> `"$($script:ErrLog)`"`""
 try {
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly
     $cimResult = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
@@ -214,8 +236,7 @@ try {
 }
 
 if ($launcherPid -eq 0) {
-    $arguments = @('main.py', '--serve-only', '--host', $BindHost, '--port', "$Port")
-    $fallbackProc = Start-Process -FilePath $script:PythonExe -ArgumentList $arguments `
+    $fallbackProc = Start-Process -FilePath $script:PythonExe -ArgumentList $pyArgsArr `
         -WorkingDirectory $script:ProjectRoot `
         -RedirectStandardOutput $script:OutLog `
         -RedirectStandardError $script:ErrLog `

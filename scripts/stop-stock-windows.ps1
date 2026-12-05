@@ -83,10 +83,10 @@ function Test-IsStockProcess {
     param([string]$CommandLine, [int]$TargetPort)
 
     if (-not $CommandLine) { return $false }
-    if ($CommandLine -notmatch 'main\.py') { return $false }
-    if ($CommandLine -notmatch '--serve-only') { return $false }
     if ($CommandLine -notmatch ("--port[= ]" + $TargetPort + "(\s|$)")) { return $false }
-    return $true
+    if ($CommandLine -match 'main\.py' -and $CommandLine -match '--serve-only') { return $true }
+    if ($CommandLine -match 'uvicorn' -and $CommandLine -match 'api\.app:app') { return $true }
+    return $false
 }
 
 # ---------------------------------------------------------------- 未运行场景

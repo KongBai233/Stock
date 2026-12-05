@@ -12,6 +12,7 @@ import math
 import re
 from types import SimpleNamespace
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
@@ -1109,17 +1110,16 @@ def create_runtime_monitoring_orchestrator(
     from src.storage import get_db
 
     config = config_provider()
-    routes = _configured_consensus_routes(config, get_configured_llm_models)
-    if len(routes) < 4:
+    route_pairs = _configured_consensus_route_pairs(config, get_configured_llm_models)
+    if len(route_pairs) < 4:
         raise ValueError(
-            "Stock Desk monitoring requires four distinct configured LLM routes "
+            "Stock Desk monitoring requires four distinct configured LLM providers/channels "
             "(three opinions and one judge)"
         )
     analyzer = GeminiAnalyzer(config=config)
     backend = analyzer._get_generation_backend()  # Reuse the established runtime backend.
     if str(getattr(backend, "backend_id", "")) != "litellm":
         raise ValueError("Stock Desk multi-provider monitoring requires the LiteLLM backend")
-    route_pairs = tuple((_provider_id_for_route(route), route) for route in routes[:4])
     if len({provider_id for provider_id, _route in route_pairs}) != 4:
         raise ValueError("Stock Desk monitoring LLM route identities must be distinct")
     bindings = {
@@ -1228,11 +1228,84 @@ def _configured_consensus_routes(config: Any, route_reader: Callable[[Any], list
     return tuple(output)
 
 
-def _provider_id_for_route(route: str) -> str:
-    route_text = route.strip().lower()
-    legacy_match = re.fullmatch(r"__legacy_([a-z0-9._~-]+)__", route_text)
-    identity = legacy_match.group(1) if legacy_match else route_text.split("/", 1)[0]
-    normalized = re.sub(r"[^a-z0-9._~-]+", "~", identity).strip("~")
+def _configured_consensus_route_pairs(
+    config: Any,
+    route_reader: Callable[[Any], list[str]],
+) -> tuple[tuple[str, str], ...]:
+    """Select up to four distinct (provider_id, route) pairs for strict 3+1 consensus.
+
+    When ``LLM_CHANNELS`` is configured, each enabled channel is identified by its
+    normalized channel name AND normalized API endpoint so multiple OpenAI-compatible
+    providers (e.g., MiniMax, custom OpenAI gateways, Grok) are supported without
+    allowing duplicate endpoints to masquerade as independent providers.
+    """
+
+    channels = getattr(config, "llm_channels", None) or []
+    if channels:
+        selected: list[tuple[str, str]] = []
+        seen_providers: set[str] = set()
+        seen_endpoints: set[str] = set()
+        seen_routes: set[str] = set()
+        for channel in channels:
+            if not isinstance(channel, Mapping) or channel.get("enabled", True) is False:
+                continue
+            models = [str(m or "").strip() for m in (channel.get("models") or ()) if str(m or "").strip()]
+            if not models:
+                continue
+            route = models[0]
+            raw_name = str(channel.get("name") or "").strip()
+            provider_id = (
+                _normalize_provider_identity(raw_name)
+                if raw_name
+                else _provider_id_for_route(route)
+            )
+            endpoint_id = _normalize_endpoint_identity(
+                str(channel.get("protocol") or ""),
+                str(channel.get("base_url") or ""),
+            )
+            if (
+                provider_id in seen_providers
+                or endpoint_id in seen_endpoints
+                or route in seen_routes
+            ):
+                continue
+            seen_providers.add(provider_id)
+            seen_endpoints.add(endpoint_id)
+            seen_routes.add(route)
+            selected.append((provider_id, route))
+            if len(selected) == 4:
+                break
+        return tuple(selected)
+
+    routes = _configured_consensus_routes(config, route_reader)
+    selected_legacy: list[tuple[str, str]] = []
+    seen_legacy_providers: set[str] = set()
+    for route in routes:
+        provider_id = _provider_id_for_route(route)
+        if provider_id in seen_legacy_providers:
+            continue
+        seen_legacy_providers.add(provider_id)
+        selected_legacy.append((provider_id, route))
+        if len(selected_legacy) == 4:
+            break
+    return tuple(selected_legacy)
+
+
+def _normalize_endpoint_identity(protocol: str, base_url: str) -> str:
+    raw_url = str(base_url or "").strip()
+    if raw_url:
+        parsed = urlsplit(raw_url)
+        scheme = (parsed.scheme or "https").lower()
+        netloc = parsed.netloc.lower()
+        path = parsed.path.rstrip("/")
+        if netloc:
+            return f"{scheme}://{netloc}{path}"
+        return raw_url.rstrip("/").lower()
+    return f"protocol:{str(protocol or 'unknown').strip().lower()}"
+
+
+def _normalize_provider_identity(identity: str) -> str:
+    normalized = re.sub(r"[^a-z0-9._~-]+", "~", str(identity or "").strip().lower()).strip("~")
     if not normalized:
         raise ValueError("Stock Desk monitoring LLM route is invalid")
     if not normalized[0].isalnum():
@@ -1241,6 +1314,13 @@ def _provider_id_for_route(route: str) -> str:
         digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
         normalized = f"{normalized[:111]}~{digest}"
     return normalized
+
+
+def _provider_id_for_route(route: str) -> str:
+    route_text = route.strip().lower()
+    legacy_match = re.fullmatch(r"__legacy_([a-z0-9._~-]+)__", route_text)
+    identity = legacy_match.group(1) if legacy_match else route_text.split("/", 1)[0]
+    return _normalize_provider_identity(identity)
 
 
 def _parse_provider_timestamp(value: Any, *, fallback: datetime | None) -> datetime | None:

@@ -1434,5 +1434,173 @@ def test_close_lane_records_and_audits_same_market_accounts_independently(
     assert audits[other_account_id]["status"] == "refused"
     assert audits[other_account_id]["code"] == "reconciliation_not_settl"
 
+
+def test_configured_consensus_route_pairs_supports_distinct_openai_compatible_channels():
+    from types import SimpleNamespace
+    from src.config import get_configured_llm_models
+    from src.services.monitoring_orchestrator import _configured_consensus_route_pairs
+
+    cfg = SimpleNamespace(
+        llm_channels=[
+            {
+                "name": "deepseek",
+                "protocol": "deepseek",
+                "base_url": "https://api.deepseek.com",
+                "enabled": True,
+                "models": ["deepseek/deepseek-flash"],
+            },
+            {
+                "name": "minimax",
+                "protocol": "openai",
+                "base_url": "https://api.minimax.cn/v1",
+                "enabled": True,
+                "models": ["openai/MiniMax-M4"],
+            },
+            {
+                "name": "xiaole",
+                "protocol": "openai",
+                "base_url": "https://api.xiaoleai.team/v1",
+                "enabled": True,
+                "models": ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra"],
+            },
+            {
+                "name": "grok",
+                "protocol": "openai",
+                "base_url": "https://api.tokai.cc/v1",
+                "enabled": True,
+                "models": ["openai/grok-4.7"],
+            },
+        ],
+        llm_model_list=[],
+        litellm_model="",
+        litellm_fallback_models=[],
+    )
+
+    pairs = _configured_consensus_route_pairs(cfg, get_configured_llm_models)
+    assert pairs == (
+        ("deepseek", "deepseek/deepseek-flash"),
+        ("minimax", "openai/MiniMax-M4"),
+        ("xiaole", "openai/gpt-6.2-sol"),
+        ("grok", "openai/grok-4.7"),
+    )
+
+
+def test_configured_consensus_route_pairs_deduplicates_identical_endpoints():
+    from types import SimpleNamespace
+    from src.config import get_configured_llm_models
+    from src.services.monitoring_orchestrator import _configured_consensus_route_pairs
+
+    cfg = SimpleNamespace(
+        llm_channels=[
+            {
+                "name": "deepseek",
+                "protocol": "deepseek",
+                "base_url": "https://api.deepseek.com",
+                "enabled": True,
+                "models": ["deepseek/deepseek-flash"],
+            },
+            {
+                "name": "gw_a",
+                "protocol": "openai",
+                "base_url": "https://api.same-gateway.example/v1/",
+                "enabled": True,
+                "models": ["openai/model-a"],
+            },
+            {
+                "name": "gw_b",
+                "protocol": "openai",
+                "base_url": "https://api.same-gateway.example/v1",
+                "enabled": True,
+                "models": ["openai/model-b"],
+            },
+            {
+                "name": "grok",
+                "protocol": "openai",
+                "base_url": "https://api.tokai.cc/v1",
+                "enabled": True,
+                "models": ["openai/grok-4.7"],
+            },
+        ],
+        llm_model_list=[],
+        litellm_model="",
+        litellm_fallback_models=[],
+    )
+
+    pairs = _configured_consensus_route_pairs(cfg, get_configured_llm_models)
+    assert len(pairs) == 3
+    assert [p for p, _ in pairs] == ["deepseek", "gw_a", "grok"]
+
+
+def test_configured_consensus_route_pairs_legacy_fallback_without_channels():
+    from types import SimpleNamespace
+    from src.config import get_configured_llm_models
+    from src.services.monitoring_orchestrator import _configured_consensus_route_pairs
+
+    cfg = SimpleNamespace(
+        llm_channels=[],
+        llm_model_list=[
+            {"model_name": "deepseek/deepseek-chat"},
+            {"model_name": "deepseek/deepseek-reasoner"},
+            {"model_name": "openai/gpt-4o"},
+            {"model_name": "gemini/gemini-2.5-pro"},
+            {"model_name": "anthropic/claude-sonnet-4-6"},
+        ],
+        litellm_model="",
+        litellm_fallback_models=[],
+    )
+
+    pairs = _configured_consensus_route_pairs(cfg, get_configured_llm_models)
+    assert pairs == (
+        ("deepseek", "deepseek/deepseek-chat"),
+        ("openai", "openai/gpt-4o"),
+        ("gemini", "gemini/gemini-2.5-pro"),
+        ("anthropic", "anthropic/claude-sonnet-4-6"),
+    )
+
+
+def test_call_litellm_impl_honors_explicit_model_without_fallback(monkeypatch):
+    from types import SimpleNamespace
+    from src.analyzer import GeminiAnalyzer
+
+    cfg = SimpleNamespace(
+        litellm_model="openai/primary-model",
+        litellm_fallback_models=["openai/fallback-model"],
+        llm_model_list=[
+            {"model_name": "openai/primary-model", "litellm_params": {"model": "openai/primary-model"}},
+            {"model_name": "openai/pinned-model", "litellm_params": {"model": "openai/pinned-model"}},
+            {"model_name": "openai/fallback-model", "litellm_params": {"model": "openai/fallback-model"}},
+        ],
+        llm_channels=[{"name": "pinned", "models": ["openai/pinned-model"]}],
+        llm_models_source="llm_channels",
+        llm_temperature=0.7,
+        litellm_config_path=None,
+    )
+    analyzer = GeminiAnalyzer.__new__(GeminiAnalyzer)
+    analyzer._config = cfg
+    analyzer._router = None
+    analyzer._legacy_router_model_list = []
+    analyzer._get_runtime_config = lambda: cfg
+    analyzer._has_channel_config = lambda _c: True
+
+    tried_models: list[str] = []
+
+    class _FakeRouter:
+        def completion(self, **kwargs):
+            tried_models.append(kwargs["model"])
+            raise RuntimeError("pinned provider down")
+
+    analyzer._router = _FakeRouter()
+
+    with pytest.raises(Exception):
+        analyzer._call_litellm_impl(
+            "hello",
+            {"model": "openai/pinned-model", "temperature": 0, "max_output_tokens": 64},
+            system_prompt="sys",
+            stream=False,
+        )
+
+    assert tried_models == ["openai/pinned-model"]
+
+
 if __name__ == "__main__":
     unittest.main()
