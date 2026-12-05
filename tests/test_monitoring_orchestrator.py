@@ -1447,28 +1447,28 @@ def test_configured_consensus_route_pairs_supports_distinct_openai_compatible_ch
                 "protocol": "deepseek",
                 "base_url": "https://api.deepseek.com",
                 "enabled": True,
-                "models": ["deepseek/deepseek-flash"],
+                "models": ["deepseek/deepseek-chat"],
             },
             {
                 "name": "minimax",
                 "protocol": "openai",
                 "base_url": "https://api.minimax.cn/v1",
                 "enabled": True,
-                "models": ["openai/MiniMax-M4"],
+                "models": ["openai/MiniMax-Text-01"],
             },
             {
-                "name": "xiaole",
+                "name": "openai_compat",
                 "protocol": "openai",
-                "base_url": "https://api.xiaoleai.team/v1",
+                "base_url": "https://api.openai.com/v1",
                 "enabled": True,
-                "models": ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra"],
+                "models": ["openai/gpt-4o", "openai/gpt-4o-mini"],
             },
             {
                 "name": "grok",
                 "protocol": "openai",
-                "base_url": "https://api.tokai.cc/v1",
+                "base_url": "https://api.x.ai/v1",
                 "enabled": True,
-                "models": ["openai/grok-4.7"],
+                "models": ["openai/grok-3"],
             },
         ],
         llm_model_list=[],
@@ -1478,10 +1478,10 @@ def test_configured_consensus_route_pairs_supports_distinct_openai_compatible_ch
 
     pairs = _configured_consensus_route_pairs(cfg, get_configured_llm_models)
     assert pairs == (
-        ("deepseek", "deepseek/deepseek-flash"),
-        ("minimax", "openai/MiniMax-M4"),
-        ("xiaole", "openai/gpt-6.2-sol"),
-        ("grok", "openai/grok-4.7"),
+        ("deepseek", "deepseek/deepseek-chat"),
+        ("minimax", "openai/MiniMax-Text-01"),
+        ("openai_compat", "openai/gpt-4o"),
+        ("grok", "openai/grok-3"),
     )
 
 
@@ -1497,7 +1497,7 @@ def test_configured_consensus_route_pairs_deduplicates_identical_endpoints():
                 "protocol": "deepseek",
                 "base_url": "https://api.deepseek.com",
                 "enabled": True,
-                "models": ["deepseek/deepseek-flash"],
+                "models": ["deepseek/deepseek-chat"],
             },
             {
                 "name": "gw_a",
@@ -1516,9 +1516,9 @@ def test_configured_consensus_route_pairs_deduplicates_identical_endpoints():
             {
                 "name": "grok",
                 "protocol": "openai",
-                "base_url": "https://api.tokai.cc/v1",
+                "base_url": "https://api.x.ai/v1",
                 "enabled": True,
-                "models": ["openai/grok-4.7"],
+                "models": ["openai/grok-3"],
             },
         ],
         llm_model_list=[],
