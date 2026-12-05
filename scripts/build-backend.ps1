@@ -180,11 +180,17 @@ try {
 }
 
 Write-Host 'Verifying packaged AkShare calendar data...'
-$packagedAkshareCalendar = Join-Path 'dist\backend\stock_analysis' '_internal\akshare\file_fold\calendar.json'
-if (-not (Test-Path $packagedAkshareCalendar)) {
-  $packagedAkshareCalendar = Join-Path 'dist\backend\stock_analysis' 'akshare\file_fold\calendar.json'
-}
-if (-not (Test-Path $packagedAkshareCalendar)) {
+$akshareCalendarCandidates = @(
+  '_internal\akshare\data\calendar.json',
+  'akshare\data\calendar.json',
+  '_internal\akshare\file_fold\calendar.json',
+  'akshare\file_fold\calendar.json'
+)
+$packagedAkshareCalendar = $akshareCalendarCandidates |
+  ForEach-Object { Join-Path 'dist\backend\stock_analysis' $_ } |
+  Where-Object { Test-Path $_ } |
+  Select-Object -First 1
+if (-not $packagedAkshareCalendar) {
   throw 'Packaged AkShare calendar data not found under dist\backend\stock_analysis.'
 }
 
