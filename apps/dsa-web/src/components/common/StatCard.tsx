@@ -33,12 +33,12 @@ export const StatCard: React.FC<StatCardProps> = ({
   className = '',
 }) => {
   return (
-    <div className={cn('rounded-2xl border bg-card/75 p-4 shadow-soft-card', toneStyles[tone], className)}>
+    <div className={cn('rounded-2xl border bg-card/80 p-4 shadow-soft-card transition-colors hover:border-border/80', toneStyles[tone], className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.22em] text-secondary-text">{label}</p>
-          <div className="mt-2 text-2xl font-semibold text-foreground">{value}</div>
-          {hint ? <div className="mt-2 text-sm text-secondary-text">{hint}</div> : null}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-secondary-text">{label}</p>
+          <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">{value}</div>
+          {hint ? <div className="mt-1.5 text-xs text-secondary-text">{hint}</div> : null}
         </div>
         {icon ? <div className="text-cyan">{icon}</div> : null}
       </div>

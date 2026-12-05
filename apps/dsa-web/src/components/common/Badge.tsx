@@ -14,9 +14,9 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 const variantStyles: Record<BadgeVariant, string> = {
   default: 'border-border/55 bg-elevated/75 text-secondary-text',
-  success: 'border-success/20 bg-success/10 text-success',
+  success: 'border-success/25 bg-success/10 text-success',
   warning: 'border-warning/20 bg-warning/10 text-warning',
-  danger: 'border-danger/20 bg-danger/10 text-danger',
+  danger: 'border-danger/25 bg-danger/10 text-danger',
   info: 'border-cyan/30 bg-cyan/12 text-cyan',
   history: 'border-purple/20 bg-purple/10 text-purple',
 };
@@ -42,7 +42,7 @@ export const Badge: React.FC<BadgeProps> = ({
   style,
   ...rest
 }) => {
-  const sizeStyles = size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm';
+  const sizeStyles = size === 'sm' ? 'px-2 py-0.5 text-[11px] font-medium tracking-wide' : 'px-3 py-1 text-sm';
 
   return (
     <span

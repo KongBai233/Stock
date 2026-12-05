@@ -150,7 +150,7 @@ export default function PaperTradingPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
       <header className="border-b border-border pb-4">
-        <h1 className="text-2xl font-semibold text-foreground">{tr('模拟盘', 'Paper trading')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{tr('模拟盘', 'Paper trading')}</h1>
         <p className={secondary}>{tr('仅模拟交易 · 单笔 ¥1,000 · 单日 ¥3,000 · 每日 3 笔', 'Simulation only · ¥1,000 per order · ¥3,000 and 3 orders per day')}</p>
       </header>
       {error && <ApiErrorAlert error={error} />}

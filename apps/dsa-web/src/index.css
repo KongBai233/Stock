@@ -200,8 +200,8 @@
   --autocomplete-hover-bg: #04d1f6;
 
   /* Shadows (using HSL format) */
-  --shadow-soft-card: 0 12px 24px hsl(220 20% 34% / 0.09), 0 3px 8px hsl(220 16% 28% / 0.05);
-  --shadow-soft-card-strong: 0 18px 34px hsl(220 20% 32% / 0.12), 0 6px 16px hsl(220 16% 28% / 0.07);
+  --shadow-soft-card: 0 1px 2px hsl(220 24% 30% / 0.05), 0 10px 24px -12px hsl(220 26% 32% / 0.12);
+  --shadow-soft-card-strong: 0 2px 4px hsl(220 24% 30% / 0.06), 0 18px 36px -14px hsl(220 26% 30% / 0.18);
   --settings-surface: hsl(0 0% 100% / 0.97);
   --settings-surface-hover: hsl(214 44% 95% / 0.99);
   --settings-surface-strong: hsl(0 0% 100% / 0.99);
@@ -464,8 +464,8 @@
   --home-prose-blockquote-bg: hsl(247 84% 72% / 0.1);
 
   /* Shadows (Dark theme) */
-  --shadow-soft-card: 0 18px 48px hsl(215 25% 10% / 0.4);
-  --shadow-soft-card-strong: 0 24px 56px hsl(215 25% 10% / 0.5);
+  --shadow-soft-card: 0 1px 2px hsl(228 40% 3% / 0.5), 0 14px 30px -14px hsl(228 45% 3% / 0.65);
+  --shadow-soft-card-strong: 0 2px 6px hsl(228 40% 3% / 0.55), 0 22px 44px -16px hsl(228 45% 2% / 0.75);
   --settings-surface: hsl(0 0% 100% / 0.02);
   --settings-surface-hover: hsl(0 0% 100% / 0.05);
   --settings-surface-strong: hsl(var(--card) / 0.92);
@@ -570,6 +570,39 @@
    ========================================= */
 
 /* ============ Financial Terminal Tokens ============ */
+:root {
+  --ft-hairline: hsl(220 22% 40% / 0.14);
+  --ft-hairline-strong: hsl(var(--primary) / 0.38);
+  --ft-card-bg: linear-gradient(180deg, hsl(var(--card)), hsl(var(--card) / 0.96));
+  --ft-control-bg: hsl(0 0% 100% / 0.85);
+  --ft-inset-highlight: inset 0 1px 0 hsl(0 0% 100% / 0.7);
+  --ft-shadow-1: 0 1px 2px hsl(220 24% 30% / 0.06);
+  --ft-atmosphere:
+    radial-gradient(1100px 520px at 12% -8%, hsl(var(--primary) / 0.07), transparent 62%),
+    radial-gradient(900px 480px at 92% -4%, hsl(247 84% 66% / 0.05), transparent 60%);
+}
+
+.dark {
+  --ft-hairline: hsl(214 30% 80% / 0.09);
+  --ft-hairline-strong: hsl(var(--primary) / 0.4);
+  --ft-card-bg: linear-gradient(180deg, hsl(var(--card)), hsl(230 26% 8.5%));
+  --ft-control-bg: hsl(0 0% 100% / 0.035);
+  --ft-inset-highlight: inset 0 1px 0 hsl(0 0% 100% / 0.045);
+  --ft-shadow-1: 0 1px 2px hsl(228 40% 3% / 0.5);
+  --ft-atmosphere:
+    radial-gradient(1100px 560px at 12% -10%, hsl(var(--primary) / 0.09), transparent 62%),
+    radial-gradient(900px 520px at 92% -6%, hsl(247 84% 66% / 0.08), transparent 60%);
+}
+
+/* Financial figures: aligned digits everywhere numbers are the content */
+.ft-num,
+table td,
+table th,
+[data-numeric],
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
 
 /* ============ Base Styles ============ */
 @layer base {
@@ -577,7 +610,8 @@
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
-    background: hsl(var(--background));
+    background: var(--ft-atmosphere), hsl(var(--background));
+    background-attachment: fixed;
     color: hsl(var(--foreground));
   }
 }
@@ -987,11 +1021,15 @@
 
 /* ============ Glassmorphism Panels ============ */
 .glass-panel {
-  @apply rounded-2xl border border-border/60 bg-card/70 shadow-soft-card backdrop-blur-md transition-all;
+  @apply rounded-2xl border bg-card/75 shadow-soft-card backdrop-blur-md transition-all;
+  border-color: var(--ft-hairline);
+  box-shadow: var(--shadow-soft-card), var(--ft-inset-highlight);
 }
 
 .glass-panel-lg {
-  @apply rounded-3xl border border-border/60 bg-card/70 shadow-soft-card backdrop-blur-md transition-all;
+  @apply rounded-3xl border bg-card/75 shadow-soft-card backdrop-blur-md transition-all;
+  border-color: var(--ft-hairline);
+  box-shadow: var(--shadow-soft-card), var(--ft-inset-highlight);
 }
 
 /* ============ Utilities ============ */
@@ -1098,23 +1136,19 @@ textarea {
 }
 
 .terminal-card {
-  --terminal-card-border: var(--border-default);
+  --terminal-card-border: var(--ft-hairline, var(--border-default));
   --terminal-card-border-hover: var(--border-hover);
-  --terminal-card-gradient-start: hsl(var(--primary) / 0.18);
-  --terminal-card-gradient-mid: hsl(247 84% 66% / 0.11);
-  --terminal-card-gradient-end: var(--border-dim);
+  --terminal-card-gradient-start: hsl(var(--primary) / 0.12);
+  --terminal-card-gradient-mid: hsl(247 84% 66% / 0.06);
+  --terminal-card-gradient-end: transparent;
   --terminal-card-shadow: var(--shadow-soft-card);
   --terminal-card-shadow-hover: var(--shadow-soft-card-strong);
   position: relative;
   overflow: hidden;
   border-radius: 1rem;
   border: 1px solid var(--terminal-card-border);
-  background: linear-gradient(
-    180deg,
-    hsl(var(--card) / 0.96),
-    hsl(var(--background) / 0.96)
-  );
-  box-shadow: var(--terminal-card-shadow);
+  background: var(--ft-card-bg, hsl(var(--card)));
+  box-shadow: var(--terminal-card-shadow), var(--ft-inset-highlight, inset 0 1px 0 transparent);
 }
 
 .terminal-card::before {
@@ -1148,10 +1182,10 @@ textarea {
 }
 
 .terminal-card-hover:hover {
-  --terminal-card-gradient-start: hsl(var(--primary) / 0.32);
+  --terminal-card-gradient-start: hsl(var(--primary) / 0.26);
   transform: translateY(-1px);
   border-color: var(--terminal-card-border-hover);
-  box-shadow: var(--terminal-card-shadow-hover);
+  box-shadow: var(--terminal-card-shadow-hover), var(--ft-inset-highlight, inset 0 1px 0 transparent);
 }
 
 .gradient-border-card {
@@ -1966,65 +2000,88 @@ textarea {
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--text-secondary-text);
 }
 
-.btn-primary,
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  gap: 0.5rem;
-  border-radius: 0.9rem;
-  padding: 0.7rem 1.1rem;
-  font-weight: 600;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease,
-    color 0.2s ease;
-}
+@layer components {
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      border-color 0.18s ease,
+      background 0.18s ease,
+      color 0.18s ease,
+      filter 0.18s ease;
+  }
 
-.btn-primary {
-  border: 1px solid rgba(0, 212, 255, 0.26);
-  background: linear-gradient(
-    135deg,
-    rgba(0, 212, 255, 0.96),
-    rgba(0, 168, 204, 0.96)
-  );
-  color: #041118;
-  box-shadow: 0 12px 28px rgba(0, 212, 255, 0.2);
-}
+  .btn-primary {
+    border: 1px solid hsl(var(--primary) / 0.55);
+    background: var(--gradient-primary);
+    color: #041118;
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.38),
+      0 1px 2px hsl(200 60% 18% / 0.2),
+      0 10px 22px -10px hsl(var(--primary) / 0.5);
+  }
 
-.btn-primary:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.04);
-  box-shadow: 0 18px 34px rgba(0, 212, 255, 0.22);
-}
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+    box-shadow:
+      inset 0 1px 0 hsl(0 0% 100% / 0.42),
+      0 2px 4px hsl(200 60% 18% / 0.2),
+      0 14px 28px -10px hsl(var(--primary) / 0.6);
+  }
 
-.btn-secondary {
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  color: var(--text-secondary-text);
-}
+  .btn-secondary {
+    border: 1px solid var(--ft-hairline, var(--border-subtle));
+    background: var(--ft-control-bg, var(--bg-subtle));
+    color: var(--text-secondary-text);
+    box-shadow: var(--ft-shadow-1, none), var(--ft-inset-highlight, inset 0 1px 0 transparent);
+  }
 
-.btn-secondary:hover {
-  transform: translateY(-1px);
-  border-color: var(--border-accent);
-  background: var(--bg-subtle-hover);
-  color: var(--text-primary);
-}
+  .btn-secondary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--ft-hairline-strong, var(--border-accent));
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  cursor: not-allowed;
-  opacity: 0.58;
-  box-shadow: none;
-  transform: none;
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 3px hsl(var(--primary) / 0.24),
+      0 0 0 1px hsl(var(--primary) / 0.4);
+  }
+
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.58;
+    box-shadow: none;
+    transform: none;
+    filter: none;
+  }
 }
 
 :root:not(.dark) .portfolio-page .btn-primary:not(:disabled),
@@ -2931,4 +2988,28 @@ textarea {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ============ Data Table Finish (low specificity; utilities still win) ============ */
+@layer base {
+  table thead th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary-text);
+    white-space: nowrap;
+  }
+  table tbody tr {
+    transition: background-color 0.15s ease;
+  }
+  table tbody tr:hover {
+    background: hsl(var(--primary) / 0.045);
+  }
+  table tbody tr + tr td,
+  table tbody tr + tr th {
+    border-top: 1px solid var(--ft-hairline);
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.28);
+  }
 }

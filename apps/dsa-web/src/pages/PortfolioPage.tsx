@@ -1053,7 +1053,7 @@ const PortfolioPage: React.FC = () => {
     <div className="portfolio-page min-h-screen space-y-4 p-4 md:p-6">
       <section className="space-y-3">
         <div className="space-y-2">
-          <h1 className="text-xl md:text-2xl font-semibold text-foreground">{text.title}</h1>
+          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-foreground">{text.title}</h1>
           <p className="text-xs md:text-sm text-secondary">
             {text.description}
           </p>
