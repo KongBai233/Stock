@@ -509,7 +509,7 @@ export default function WatchlistOverview({
           role={addFeedback.tone === 'error' ? 'alert' : 'status'}
           className={`mb-3 rounded-lg border px-3 py-2 text-xs ${
             addFeedback.tone === 'error'
-              ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+              ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
               : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
           }`}
         >
@@ -555,7 +555,7 @@ export default function WatchlistOverview({
           role={analyzeFeedback.tone === 'error' ? 'alert' : 'status'}
           className={`mb-3 rounded-lg border px-3 py-2 text-xs ${
             analyzeFeedback.tone === 'error'
-              ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+              ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
               : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
           }`}
         >
@@ -576,7 +576,7 @@ export default function WatchlistOverview({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="overview-watchlist-group" className="text-xs font-medium text-secondary-text">{groupsLabel}</label>
-              <select id="overview-watchlist-group" className="input-surface rounded-lg px-2 py-1 text-xs"
+              <select id="overview-watchlist-group" className="input-surface h-8 rounded-xl px-2.5 text-xs"
                 value={selectedGroup === undefined ? '-1' : selectedGroup === '' ? '0' : String(groups.indexOf(selectedGroup) + 1)}
                 onChange={(event) => {
                   const index = Number(event.target.value);
@@ -597,7 +597,7 @@ export default function WatchlistOverview({
                 onChange={(event) => { setSearchQuery(event.target.value); setPage(0); }}
                 placeholder={tr('搜索代码 / 名称 / 备注…', 'Search code / name / note...')}
                 aria-label={tr('筛选自选标的', 'Filter watchlist')}
-                className="input-surface w-full rounded-lg py-1.5 pl-8 pr-7 text-xs"
+                className="input-surface h-8 w-full rounded-xl pl-8 pr-7 text-xs"
               />
               {searchQuery ? (
                 <button
@@ -616,10 +616,10 @@ export default function WatchlistOverview({
             <button
               type="button"
               onClick={() => { setGroup(undefined); setPage(0); }}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 selectedGroup === undefined
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border/70 bg-muted/40 text-secondary-text hover:bg-hover hover:text-foreground'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'border border-border/50 bg-transparent text-secondary-text hover:border-border hover:bg-hover hover:text-foreground'
               }`}
             >
               {tr('全部', 'All')} <span className="ml-0.5 tabular-nums opacity-80">{groupCounts.total}</span>
@@ -628,10 +628,10 @@ export default function WatchlistOverview({
               <button
                 type="button"
                 onClick={() => { setGroup(''); setPage(0); }}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   selectedGroup === ''
-                    ? 'bg-primary text-primary-foreground'
-                    : 'border border-border/70 bg-muted/40 text-secondary-text hover:bg-hover hover:text-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'border border-border/50 bg-transparent text-secondary-text hover:border-border hover:bg-hover hover:text-foreground'
                 }`}
               >
                 {defaultGroup} <span className="ml-0.5 tabular-nums opacity-80">{groupCounts.defaultCount}</span>
@@ -642,10 +642,10 @@ export default function WatchlistOverview({
                 key={name}
                 type="button"
                 onClick={() => { setGroup(name); setPage(0); }}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   selectedGroup === name
-                    ? 'bg-primary text-primary-foreground'
-                    : 'border border-border/70 bg-muted/40 text-secondary-text hover:bg-hover hover:text-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'border border-border/50 bg-transparent text-secondary-text hover:border-border hover:bg-hover hover:text-foreground'
                 }`}
               >
                 {name} <span className="ml-0.5 tabular-nums opacity-80">{groupCounts.byGroup[name] ?? 0}</span>
@@ -656,10 +656,10 @@ export default function WatchlistOverview({
                 type="button"
                 aria-pressed={holdingsOnly}
                 onClick={() => { setHoldingsOnly((prev) => !prev); setPage(0); }}
-                className={`ml-auto rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`ml-auto rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                   holdingsOnly
-                    ? 'bg-amber-500/20 text-amber-700 ring-1 ring-amber-500/40 dark:text-amber-300'
-                    : 'border border-border/70 bg-muted/40 text-secondary-text hover:bg-hover hover:text-foreground'
+                    ? 'bg-amber-500/20 text-amber-800 ring-1 ring-amber-500/40 dark:text-amber-300'
+                    : 'border border-border/50 bg-transparent text-secondary-text hover:border-border hover:bg-hover hover:text-foreground'
                 }`}
               >
                 {tr('仅看持仓', 'Holdings only')} <span className="ml-0.5 tabular-nums opacity-80">{groupCounts.holdingsCount}</span>
@@ -667,7 +667,7 @@ export default function WatchlistOverview({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-elevated/40 px-3.5 py-2 text-xs">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-medium text-foreground tabular-nums">
                 {tr(`标的 ${marketBreadth.total}`, `${marketBreadth.total} symbols`)}
@@ -675,9 +675,9 @@ export default function WatchlistOverview({
               {marketBreadth.loaded > 0 ? (
                 <>
                   <div className="flex items-center gap-2 tabular-nums">
-                    <span className="text-rose-600 dark:text-rose-400">{tr(`涨 ${marketBreadth.up}`, `Up ${marketBreadth.up}`)}</span>
+                    <span className="text-rose-700 dark:text-rose-300">{tr(`涨 ${marketBreadth.up}`, `Up ${marketBreadth.up}`)}</span>
                     <span className="text-secondary-text">{tr(`平 ${marketBreadth.flat}`, `Flat ${marketBreadth.flat}`)}</span>
-                    <span className="text-emerald-600 dark:text-emerald-400">{tr(`跌 ${marketBreadth.down}`, `Down ${marketBreadth.down}`)}</span>
+                    <span className="text-emerald-700 dark:text-emerald-300">{tr(`跌 ${marketBreadth.down}`, `Down ${marketBreadth.down}`)}</span>
                   </div>
                   <div className="flex h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                     <div
@@ -703,7 +703,7 @@ export default function WatchlistOverview({
                 {marketBreadth.topGainer && marketBreadth.topGainer.change > 0 ? (
                   <span className="text-secondary-text">
                     {tr('领涨', 'Top')}:{' '}
-                    <span className="font-medium text-rose-600 dark:text-rose-400">
+                    <span className="font-medium text-rose-700 dark:text-rose-300">
                       {marketBreadth.topGainer.name || marketBreadth.topGainer.code} {formatChange(marketBreadth.topGainer.change)}
                     </span>
                   </span>
@@ -711,7 +711,7 @@ export default function WatchlistOverview({
                 {marketBreadth.topLoser && marketBreadth.topLoser.change < 0 ? (
                   <span className="text-secondary-text">
                     {tr('领跌', 'Lag')}:{' '}
-                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    <span className="font-medium text-emerald-700 dark:text-emerald-300">
                       {marketBreadth.topLoser.name || marketBreadth.topLoser.code} {formatChange(marketBreadth.topLoser.change)}
                     </span>
                   </span>
@@ -739,12 +739,12 @@ export default function WatchlistOverview({
             <button type="submit" className="btn-primary text-xs" disabled={saving}>{tr('保存', 'Save')}</button>
             <button type="button" className="btn-secondary text-xs" disabled={saving} onClick={() => setDraft(undefined)}>{tr('取消', 'Cancel')}</button>
           </div>
-          {saveError && <p role="alert" className="w-full text-xs text-rose-500">{tr('保存失败，请刷新自选后重试。', 'Could not save. Refresh the watchlist and retry.')}</p>}
+          {saveError && <p role="alert" className="w-full text-xs text-rose-700 dark:text-rose-300">{tr('保存失败，请刷新自选后重试。', 'Could not save. Refresh the watchlist and retry.')}</p>}
         </form>}
 
         {visible.length ? <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border/70 text-xs text-secondary-text">
+            <thead className="border-b border-border/60 bg-elevated/30 text-xs text-secondary-text">
               <tr>
                 <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-medium">{tr('标的', 'Symbol')}</th>
                 <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-medium">
@@ -785,9 +785,9 @@ export default function WatchlistOverview({
                 const changeTone = !hasValidChange
                   ? ''
                   : change > 0
-                    ? 'bg-rose-500/10 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+                    ? 'bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
                     : change < 0
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                       : 'bg-muted/70 text-secondary-text';
 
                 const renderHoldingBadges = () => {
@@ -795,7 +795,7 @@ export default function WatchlistOverview({
                   const badges = [];
                   if (holding.realQuantity > 0) {
                     const pnl = holding.realPnlPct;
-                    const pnlClass = pnl == null ? '' : pnl > 0 ? 'text-rose-600 dark:text-rose-400' : pnl < 0 ? 'text-emerald-600 dark:text-emerald-400' : '';
+                    const pnlClass = pnl == null ? '' : pnl > 0 ? 'text-rose-700 dark:text-rose-300' : pnl < 0 ? 'text-emerald-700 dark:text-emerald-300' : '';
                     badges.push(
                       <span
                         key="real"
@@ -811,12 +811,12 @@ export default function WatchlistOverview({
                   }
                   if (holding.paperQuantity > 0) {
                     const pnl = holding.paperPnlPct;
-                    const pnlClass = pnl == null ? '' : pnl > 0 ? 'text-rose-600 dark:text-rose-400' : pnl < 0 ? 'text-emerald-600 dark:text-emerald-400' : '';
+                    const pnlClass = pnl == null ? '' : pnl > 0 ? 'text-rose-700 dark:text-rose-300' : pnl < 0 ? 'text-emerald-700 dark:text-emerald-300' : '';
                     badges.push(
                       <span
                         key="paper"
                         aria-label={tr(`模拟持仓 ${holding.paperQuantity} 股`, `Paper position: ${holding.paperQuantity}`)}
-                        className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300 tabular-nums"
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300 tabular-nums"
                       >
                         <span>{tr('模拟仓', 'Paper')}</span>
                         {pnl != null && Number.isFinite(pnl) ? (
@@ -828,7 +828,7 @@ export default function WatchlistOverview({
                   return badges.length > 0 ? <span className="mt-0.5 flex flex-wrap items-center gap-1">{badges}</span> : null;
                 };
 
-                return <tr className="border-t border-border/60 align-middle transition-colors hover:bg-hover/40" key={row.stockCode}>
+                return <tr className="border-t border-border/40 align-middle transition-colors hover:bg-primary/5" key={row.stockCode}>
                   <th scope="row" className="min-w-28 px-2 py-2.5 font-medium">
                     <div className="flex flex-col items-start">
                       {path ? (
@@ -856,12 +856,12 @@ export default function WatchlistOverview({
                     </div>
                   </th>
                   <td className="min-w-20 break-words px-2 py-2.5 text-xs text-secondary-text">{row.groupName ?? defaultGroup}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-right font-medium tabular-nums">
+                  <td className="whitespace-nowrap px-2 py-2.5 text-right text-[15px] font-semibold tabular-nums">
                     {quote ? formatPrice(quote.price) : empty}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">
                     {hasValidChange ? (
-                      <span className={`inline-flex items-center justify-end rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${changeTone}`}>
+                      <span className={`inline-flex min-w-[4.75rem] items-center justify-center rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${changeTone}`}>
                         {formatChange(change)}
                       </span>
                     ) : empty}
@@ -871,7 +871,7 @@ export default function WatchlistOverview({
                       : quote === undefined ? tr('读取中', 'Loading')
                       : quote === null ? tr('行情不可用', 'Quote unavailable')
                       : <>{quoteTime ?? empty}
-                        {quote.isStale && <span className="ml-2 text-amber-500">{tr('已过期', 'Stale')}</span>}
+                        {quote.isStale && <span className="ml-2 rounded-full border border-warning/25 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning">{tr('已过期', 'Stale')}</span>}
                         {(!quoteTime || quote.isStale == null) && <span className="ml-2">{tr('时效未知', 'Freshness unknown')}</span>}</>}
                   </td>
                   <td className="min-w-24 max-w-64 break-words px-2 py-2.5 text-xs text-secondary-text">{row.note || empty}</td>

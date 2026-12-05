@@ -13,9 +13,9 @@ export default function HotspotObservation({ row, snapshot }: { row: ScreeningHo
     maximumFractionDigits: 1, signDisplay: 'exceptZero',
   }).format(heatChange.delta);
   return (
-    <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-secondary-text">
-      {isOld && <span className="font-medium text-warning">{tr('旧缓存', 'Older snapshot')}</span>}
-      {isLimited && !isOld && <span className="font-medium text-warning">{tr('降级数据', 'Limited data')}</span>}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tabular-nums text-muted-text">
+      {isOld && <span className="rounded-full border border-warning/25 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning">{tr('旧缓存', 'Older snapshot')}</span>}
+      {isLimited && !isOld && <span className="rounded-full border border-warning/25 bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning">{tr('降级数据', 'Limited data')}</span>}
       {observationTime
         ? <time dateTime={observationTime.toISOString()}>
           {isObservationTime ? tr('采集', 'Observed') : tr('缓存', 'Cached')} {formatHotspotObservationTime(observationTime, language)}

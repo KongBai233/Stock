@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { consensusApi } from '../api/consensus';
 import { monitoringApi } from '../api/monitoring';
@@ -194,7 +194,7 @@ export default function TodayOverviewPage() {
               {autoRefreshSeconds > 0 ? (
                 <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   isAnyMarketTrading
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                     : 'bg-muted text-secondary-text'
                 }`}>
                   {isAnyMarketTrading
@@ -221,51 +221,49 @@ export default function TodayOverviewPage() {
           aria-label={tr('全局状态概览', 'Global status overview')}
           className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
         >
-          <Card padding="sm" className="min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-secondary-text">{tr('交易时段', 'Market sessions')}</span>
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          <KpiCard
+            label={tr('交易时段', 'Market sessions')}
+            badge={(
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                 monitoring?.enabled
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-muted text-secondary-text'
+                  ? 'border-success/25 bg-success/10 text-success'
+                  : 'border-border/60 bg-elevated/60 text-secondary-text'
               }`}>
                 {monitoring
                   ? monitoring.enabled ? tr('监控已启用', 'Monitoring enabled') : tr('监控已停用', 'Monitoring disabled')
                   : unavailable}
               </span>
-            </div>
-            <ul className="mt-2 space-y-1 text-xs font-medium text-foreground">
+            )}
+          >
+            <ul className="space-y-1.5 text-sm font-semibold text-foreground">
               {(['cn', 'hk'] as const).map((market) => {
                 const session = monitoring?.marketSessions?.find((item) => item.market === market);
-                return <li key={market}>{market.toUpperCase()} · {getMarketPhaseLabel(session?.phase ?? 'unknown', language)}</li>;
+                return <li key={market} className="tabular-nums">{market.toUpperCase()} · {getMarketPhaseLabel(session?.phase ?? 'unknown', language)}</li>;
               })}
             </ul>
-          </Card>
+          </KpiCard>
 
-          <Card padding="sm" className="min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-secondary-text">{priorityLabel}</span>
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                priorities.length > 0
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-              }`}>
-                {priorities.length}
-              </span>
-            </div>
-            <p className="mt-2 truncate text-xs text-foreground" title={priorities[0] ?? ''}>
+          <KpiCard
+            label={priorityLabel}
+            tone={priorities.length > 0 ? 'warning' : 'success'}
+            link={<a href="#overview-priorities" className="kpi-link">{tr('查看详情', 'View details')}<KpiArrow /></a>}
+          >
+            <p className="flex items-baseline gap-2">
+              <span className={`text-3xl font-semibold leading-none tabular-nums tracking-tight ${priorities.length > 0 ? 'text-warning' : 'text-success'}`}>{priorities.length}</span>
+            </p>
+            <p className="mt-2 truncate text-xs text-secondary-text" title={priorities[0] ?? ''}>
               {priorities[0] ?? tr('当前无优先事项。', 'No priorities reported.')}
             </p>
-            <a href="#overview-priorities" className="mt-2 inline-block text-xs text-primary hover:underline">
-              {tr('查看详情', 'View details')}
-            </a>
-          </Card>
+          </KpiCard>
 
-          <Card padding="sm" className="min-w-0">
-            <span className="text-xs font-medium text-secondary-text">{tr('投资组合', 'Portfolio')}</span>
+          <KpiCard
+            label={tr('投资组合', 'Portfolio')}
+            tone="primary"
+            link={<Link className="kpi-link" to="/portfolio">{tr('查看投资组合', 'View portfolio')}<KpiArrow /></Link>}
+          >
             {portfolioSnapshot && portfolioSnapshot.currency ? (
-              <div className="mt-1.5 space-y-0.5">
-                <p className="text-base font-semibold tabular-nums text-foreground">
+              <div className="space-y-1">
+                <p className="truncate text-2xl font-semibold leading-tight tabular-nums tracking-tight text-foreground">
                   {portfolioSnapshot.currency} {amount(portfolioSnapshot.totalEquity)}
                 </p>
                 <p className="text-xs tabular-nums text-secondary-text">
@@ -273,32 +271,28 @@ export default function TodayOverviewPage() {
                 </p>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-secondary-text">{unavailable}</p>
+              <p className="text-sm text-secondary-text">{unavailable}</p>
             )}
-            <Link className="mt-2 inline-block text-xs text-primary hover:underline" to="/portfolio">
-              {tr('查看投资组合', 'View portfolio')}
-            </Link>
-          </Card>
+          </KpiCard>
 
-          <Card padding="sm" className="min-w-0">
-            <span className="text-xs font-medium text-secondary-text">{tr('生效中的告警', 'Active alerts')}</span>
-            <p className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">
+          <KpiCard
+            label={tr('生效中的告警', 'Active alerts')}
+            link={<Link className="kpi-link" to="/alerts">{tr('查看告警', 'View alerts')}<KpiArrow /></Link>}
+          >
+            <p className="text-3xl font-semibold leading-none tabular-nums tracking-tight text-foreground">
               {monitoring?.alertStates.active ?? unavailable}
             </p>
-            <Link className="mt-2 inline-block text-xs text-primary hover:underline" to="/alerts">
-              {tr('查看告警', 'View alerts')}
-            </Link>
-          </Card>
+          </KpiCard>
 
-          <Card padding="sm" className="col-span-2 min-w-0 sm:col-span-1">
-            <span className="text-xs font-medium text-secondary-text">{tr('模拟盘', 'Paper trading')}</span>
-            <p className="mt-1.5 text-sm font-medium text-foreground">
+          <KpiCard
+            label={tr('模拟盘', 'Paper trading')}
+            className="col-span-2 sm:col-span-1"
+            link={<Link className="kpi-link" to="/paper-trading">{tr('打开模拟盘', 'Open paper trading')}<KpiArrow /></Link>}
+          >
+            <p className="text-lg font-semibold leading-tight tabular-nums text-foreground">
               {paper ? `${paper[0].length} ${tr('个模拟盘账户', 'paper accounts')}` : unavailable}
             </p>
-            <Link className="mt-2 inline-block text-xs text-primary hover:underline" to="/paper-trading">
-              {tr('打开模拟盘', 'Open paper trading')}
-            </Link>
-          </Card>
+          </KpiCard>
         </section>
       )}
 
@@ -317,7 +311,7 @@ export default function TodayOverviewPage() {
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <h2 className="font-semibold text-foreground">{priorityLabel}</h2>
                     {priorities.length > 0 ? (
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-800 dark:text-amber-300">
                         {priorities.length}
                       </span>
                     ) : null}
@@ -355,5 +349,39 @@ export default function TodayOverviewPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function KpiArrow() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="kpi-arrow h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h9M8.5 4l4 4-4 4" /></svg>
+  );
+}
+
+const kpiAccent = {
+  default: 'from-border/0 via-border to-border/0',
+  primary: 'from-cyan/0 via-cyan/60 to-cyan/0',
+  success: 'from-success/0 via-success/55 to-success/0',
+  warning: 'from-warning/0 via-warning/60 to-warning/0',
+} as const;
+
+function KpiCard({ label, badge, link, tone = 'default', className = '', children }: {
+  label: string;
+  badge?: ReactNode;
+  link?: ReactNode;
+  tone?: keyof typeof kpiAccent;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card padding="sm" className={`relative flex min-w-0 flex-col overflow-hidden ${className}`}>
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r ${kpiAccent[tone]}`} />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary-text">{label}</span>
+        {badge}
+      </div>
+      <div className="mt-3 min-w-0 flex-1">{children}</div>
+      {link ? <div className="mt-3 border-t border-border/40 pt-2.5">{link}</div> : null}
+    </Card>
   );
 }

@@ -1113,7 +1113,7 @@ const PortfolioPage: React.FC = () => {
                   type="button"
                   onClick={openAccountDeleteDialog}
                   disabled={!canDeleteSelectedAccount}
-                  className="btn-secondary text-sm flex-1 border-red-400/40 text-red-100 hover:bg-red-500/15 disabled:border-white/10 disabled:text-secondary"
+                  className="portfolio-account-delete btn-secondary text-sm flex-1 border-[hsl(var(--color-danger-alert-border)/0.45)] text-[hsl(var(--color-danger-alert-text))] hover:bg-[hsl(var(--color-danger-alert-bg)/0.12)] disabled:border-border/50 disabled:text-muted-foreground"
                 >
                   {accountDeleteLoading ? text.deletingAccount : text.deleteAccount}
                 </button>

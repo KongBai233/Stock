@@ -82,9 +82,9 @@ export default function SecurityChart({ history }: { history?: DailyHistory }) {
   const changeTone = changePct == null
     ? ''
     : changePct > 0
-      ? 'bg-rose-500/10 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+      ? 'bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
       : changePct < 0
-        ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+        ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
         : 'bg-muted text-secondary-text';
   const changeFormatted = changePct != null
     ? `${changePct > 0 ? '+' : ''}${new Intl.NumberFormat(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(changePct)}%`
@@ -113,18 +113,18 @@ export default function SecurityChart({ history }: { history?: DailyHistory }) {
   return (
     <Card className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('时间区间', 'Time range')}>
+        <h3 className="text-lg font-semibold tracking-tight text-foreground">{title}</h3>
+        <div className="inline-flex items-center gap-0.5 rounded-full border border-border/50 bg-elevated/60 p-0.5" role="group" aria-label={tr('时间区间', 'Time range')}>
           {ranges.map(({ value, label }) => (
             <button
               key={String(value)}
               type="button"
               aria-pressed={range === value}
               onClick={() => setRange(value)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-all ${
                 range === value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-border/70 bg-muted/40 text-secondary-text hover:bg-hover hover:text-foreground'
+                  ? 'bg-card text-primary shadow-sm ring-1 ring-border/60'
+                  : 'text-secondary-text hover:text-foreground'
               }`}
             >
               {label}
@@ -133,8 +133,8 @@ export default function SecurityChart({ history }: { history?: DailyHistory }) {
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/25 px-3 py-2 text-xs">
-        <span className="rounded-md bg-card px-2 py-0.5 font-mono font-medium text-foreground">{last.date}</span>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-elevated/40 px-3.5 py-2.5 text-xs">
+        <span className="rounded-md border border-border/50 bg-card px-2 py-0.5 font-mono font-medium text-foreground">{last.date}</span>
         <span className="tabular-nums text-secondary-text">
           {tr('开', 'Open')} <strong className="font-medium text-foreground">{pricePrecision.format(last.open)}</strong>
         </span>
@@ -145,7 +145,7 @@ export default function SecurityChart({ history }: { history?: DailyHistory }) {
           {tr('低', 'Low')} <strong className="font-medium text-foreground">{pricePrecision.format(last.low)}</strong>
         </span>
         <span className="tabular-nums text-secondary-text">
-          {tr('收', 'Close')} <strong className="font-semibold text-foreground">{pricePrecision.format(last.close)}</strong>
+          {tr('收', 'Close')} <strong className="text-base font-semibold text-foreground">{pricePrecision.format(last.close)}</strong>
         </span>
         {changeFormatted ? (
           <span className={`rounded-full px-2 py-0.5 font-mono font-semibold tabular-nums ${changeTone}`}>
@@ -187,13 +187,13 @@ export default function SecurityChart({ history }: { history?: DailyHistory }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="my-3 flex flex-wrap gap-2">
+      <div className="mt-3 inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border/50 bg-elevated/60 p-0.5">
         {indicators.map(({ value, label }) =>
           <button key={value} type="button" aria-pressed={indicator === value}
-            className={indicator === value ? 'btn-primary' : 'btn-secondary'}
+            className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${indicator === value ? 'bg-card text-primary shadow-sm ring-1 ring-border/60' : 'text-secondary-text hover:text-foreground'}`}
             onClick={() => setIndicator(value)}>{label}</button>)}
       </div>
-      {hasIndicator ? <div className="h-40 min-w-0">
+      {hasIndicator ? <div className="mt-3 h-40 min-w-0">
         <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 640, height: 160 }}>
           <ComposedChart key={`${indicator}-${range}`} data={bars} margin={{ right: 12, top: 8 }}>
             <CartesianGrid stroke="currentColor" strokeOpacity={0.1} vertical={false} />

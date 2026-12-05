@@ -80,10 +80,19 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
     : freshness === 'current' ? tr('当前', 'Current')
     : tr('时效未知', 'Unknown');
   const freshnessBadgeClass = freshness === 'current'
-    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
     : freshness === 'stale'
-      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
       : 'bg-muted text-secondary-text';
+
+  const sortedBars = quote ? [...quote.data].sort((a, b) => a.date.localeCompare(b.date)) : [];
+  const prevBar = sortedBars.length > 1 ? sortedBars[sortedBars.length - 2] : undefined;
+  const dayChange = lastBar && prevBar && prevBar.close > 0 ? (lastBar.close / prevBar.close - 1) * 100 : null;
+  const dayChangeTone = dayChange == null || dayChange === 0
+    ? 'border-border/60 bg-elevated/60 text-secondary-text'
+    : dayChange > 0
+      ? 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+      : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 
   const openAlertForm = useCallback(() => {
     setAlertFormOpen((prev) => {
@@ -197,13 +206,34 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
         }
       />
 
+      {lastBar ? (
+        <Card padding="sm" className="min-w-0">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-border/60 bg-elevated/60 px-2.5 py-1 font-mono text-sm font-semibold text-foreground">{market.toUpperCase()} {symbol}</span>
+              <span className="rounded-full border border-cyan/30 bg-cyan/10 px-2.5 py-0.5 text-xs font-medium text-cyan">{market === 'hk' ? tr('港股', 'HK') : tr('A 股', 'A-share')}</span>
+              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${freshnessBadgeClass}`}>{freshnessLabel}</span>
+            </div>
+            <div className="flex items-baseline gap-3">
+              <span className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">{lastBar.close}</span>
+              {dayChange != null ? (
+                <span className={`rounded-full border px-2.5 py-0.5 font-mono text-sm font-semibold tabular-nums ${dayChangeTone}`}>
+                  {dayChange > 0 ? '+' : ''}{dayChange.toFixed(2)}%
+                </span>
+              ) : null}
+              <span className="text-xs tabular-nums text-secondary-text">{lastBar.date}</span>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
       {alertFormOpen ? (
         <Card title={tr(`为 ${code} 新建告警`, `Create alert for ${code}`)} className="min-w-0">
           <form onSubmit={(event) => void handleCreateAlert(event)} className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-xs font-medium text-secondary-text">
               {tr('告警类型', 'Alert type')}
               <select
-                className="input-surface rounded-lg px-2.5 py-1.5 text-sm text-foreground"
+                className="input-surface h-9 rounded-xl px-3 text-sm text-foreground"
                 disabled={creatingAlert}
                 value={alertType}
                 onChange={(event) => handleAlertTypeChange(event.target.value as QuickAlertType)}
@@ -216,7 +246,7 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
             <label className="grid gap-1 text-xs font-medium text-secondary-text">
               {tr('触发方向', 'Direction')}
               <select
-                className="input-surface rounded-lg px-2.5 py-1.5 text-sm text-foreground"
+                className="input-surface h-9 rounded-xl px-3 text-sm text-foreground"
                 disabled={creatingAlert}
                 value={direction}
                 onChange={(event) => setDirection(event.target.value as 'above' | 'below' | 'up' | 'down')}
@@ -245,14 +275,14 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
                 disabled={creatingAlert}
                 value={thresholdInput}
                 onChange={(event) => setThresholdInput(event.target.value)}
-                className="input-surface w-32 rounded-lg px-2.5 py-1.5 text-sm text-foreground tabular-nums"
+                className="input-surface h-9 w-32 rounded-xl px-3 text-sm text-foreground tabular-nums"
               />
             </label>
 
             <label className="grid gap-1 text-xs font-medium text-secondary-text">
               {tr('级别', 'Severity')}
               <select
-                className="input-surface rounded-lg px-2.5 py-1.5 text-sm text-foreground"
+                className="input-surface h-9 rounded-xl px-3 text-sm text-foreground"
                 disabled={creatingAlert}
                 value={severity}
                 onChange={(event) => setSeverity(event.target.value as AlertSeverity)}
@@ -272,7 +302,7 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
                 value={ruleName}
                 onChange={(event) => setRuleName(event.target.value)}
                 placeholder={tr(`如 ${code} 突破提醒`, `e.g. ${code} alert`)}
-                className="input-surface rounded-lg px-2.5 py-1.5 text-sm text-foreground"
+                className="input-surface h-9 rounded-xl px-3 text-sm text-foreground"
               />
             </label>
 
@@ -293,7 +323,7 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
           role={alertFeedback.tone === 'error' ? 'alert' : 'status'}
           className={`rounded-xl border px-3 py-2 text-xs ${
             alertFeedback.tone === 'error'
-              ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+              ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
               : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
           }`}
         >
@@ -348,7 +378,7 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
         </Card>
         <Card className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-semibold text-foreground">{tr('最近告警', 'Recent alerts')}</h3>
+            <h3 className="text-lg font-semibold tracking-tight text-foreground">{tr('最近告警', 'Recent alerts')}</h3>
             <div className="flex items-center gap-2">
               {rules && rules.length > 0 ? (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary tabular-nums">
@@ -368,7 +398,7 @@ function SecurityWorkspace({ market, symbol }: { market: Market; symbol: string 
                   <span className="truncate font-medium text-foreground">{rule.name || `${rule.target} · ${rule.alertType}`}</span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${
                     rule.enabled
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                       : 'bg-muted text-secondary-text'
                   }`}>
                     {rule.enabled ? tr('启用', 'On') : tr('停用', 'Off')}

@@ -57,6 +57,10 @@
   --color-success: 152 69% 40%;
   --color-warning: 37 92% 50%;
   --color-danger: 0 90% 55%;
+  --color-cyan-text: 193 100% 30%;
+  --color-success-text: 152 69% 31%;
+  --color-warning-text: 37 92% 30%;
+  --color-danger-text: 0 72% 42%;
   --color-danger-alert-text: 349 82% 35%; /* Darker red for light mode */
   --color-danger-alert-border: 349 82% 56%;
   --color-danger-alert-bg: 349 82% 56%;
@@ -324,7 +328,7 @@
   --elevated: 230 22% 12%;
   --hover: 231 20% 16%;
   --secondary-text: 228 16% 72%;
-  --muted-text: 228 10% 48%;
+  --muted-text: 228 12% 56%;
 
   --color-cyan: hsl(var(--primary));
   --color-cyan-dim: hsl(var(--primary) / 0.8);
@@ -335,6 +339,10 @@
   --color-success: 152 69% 40%;
   --color-warning: 37 92% 50%;
   --color-danger: 0 90% 55%;
+  --color-cyan-text: 190 100% 70%;
+  --color-success-text: 152 69% 63%;
+  --color-warning-text: 37 92% 70%;
+  --color-danger-text: 0 90% 65%;
   --color-danger-alert-text: 349 100% 75%; /* Bright/light pink for dark mode */
   --color-danger-alert-border: 349 100% 63%;
   --color-danger-alert-bg: 349 100% 63%;
@@ -823,7 +831,7 @@ table th,
 
 .badge-cyan {
   background: rgba(0, 212, 255, 0.15);
-  color: var(--color-cyan);
+  color: hsl(var(--color-cyan-text));
   border: 1px solid rgba(0, 212, 255, 0.3);
 }
 
@@ -835,12 +843,12 @@ table th,
 
 .badge-success {
   background: rgba(0, 255, 136, 0.1);
-  color: var(--color-success);
+  color: hsl(var(--color-success-text));
 }
 
 .badge-danger {
   background: rgba(255, 68, 102, 0.1);
-  color: var(--color-danger);
+  color: hsl(var(--color-danger-text));
 }
 
 /* ============ List Item Styles ============ */
@@ -1034,10 +1042,10 @@ table th,
 
 /* ============ Utilities ============ */
 .text-cyan {
-  color: var(--color-cyan);
+  color: hsl(var(--color-cyan-text));
 }
 .text-primary {
-  color: var(--color-cyan);
+  color: hsl(var(--color-cyan-text));
 }
 .text-cyan-400 {
   color: hsl(var(--color-cyan-400));
@@ -1055,13 +1063,13 @@ table th,
   color: hsl(var(--color-purple));
 }
 .text-success {
-  color: hsl(var(--color-success));
+  color: hsl(var(--color-success-text));
 }
 .text-danger {
-  color: hsl(var(--color-danger));
+  color: hsl(var(--color-danger-text));
 }
 .text-warning {
-  color: hsl(var(--color-warning));
+  color: hsl(var(--color-warning-text));
 }
 .text-muted-text {
   color: var(--text-muted-text);
@@ -1674,7 +1682,7 @@ textarea {
 .chat-progress-item-success {
   border-color: hsl(var(--success) / 0.18);
   background: hsl(var(--success) / 0.08);
-  color: hsl(var(--success));
+  color: hsl(var(--color-success-text));
 }
 
 .chat-progress-dot-success {
@@ -2006,6 +2014,25 @@ textarea {
 }
 
 @layer components {
+  .kpi-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: hsl(var(--primary));
+    transition: color 0.18s ease;
+  }
+
+  .kpi-link .kpi-arrow {
+    transition: transform 0.18s ease;
+  }
+
+  .kpi-link:hover .kpi-arrow,
+  .kpi-link:focus-visible .kpi-arrow {
+    transform: translateX(3px);
+  }
+
   .btn-primary,
   .btn-secondary {
     display: inline-flex;
@@ -2107,6 +2134,11 @@ textarea {
   box-shadow:
     inset 0 1px 0 hsl(0 0% 100% / 0.18),
     0 18px 34px rgba(0, 212, 255, 0.22);
+}
+
+.portfolio-page .portfolio-account-delete:disabled {
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
 }
 
 .bg-hover {
@@ -2749,13 +2781,13 @@ textarea {
   color: hsl(var(--primary));
 }
 .backtest-summary .value.success {
-  color: hsl(var(--color-success));
+  color: hsl(var(--color-success-text));
 }
 .backtest-summary .value.warning {
-  color: hsl(var(--color-warning));
+  color: hsl(var(--color-warning-text));
 }
 .backtest-summary .value.danger {
-  color: hsl(var(--color-danger));
+  color: hsl(var(--color-danger-text));
 }
 
 .backtest-force-btn {
@@ -2919,7 +2951,7 @@ textarea {
 .backtest-status-chip-success {
   border-color: hsl(var(--success) / 0.2);
   background: hsl(var(--success) / 0.1);
-  color: hsl(var(--success));
+  color: hsl(var(--color-success-text));
 }
 
 .backtest-status-chip-danger {

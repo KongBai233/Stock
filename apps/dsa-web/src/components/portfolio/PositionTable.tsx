@@ -44,9 +44,9 @@ export function PositionTable({
 
   return (
     <Card className="xl:col-span-2" padding="md">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-foreground">{text.positionsTitle}</h2>
-        <span className="text-xs text-secondary">{formatUiText(text.countItems, { count: rows.length })}</span>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-base font-semibold tracking-tight text-foreground">{text.positionsTitle}</h2>
+        <span className="rounded-full border border-border/60 bg-elevated/60 px-2.5 py-0.5 text-xs tabular-nums text-secondary-text">{formatUiText(text.countItems, { count: rows.length })}</span>
       </div>
       {signalsWarning ? (
         <InlineAlert
@@ -63,20 +63,20 @@ export function PositionTable({
           className="border-none bg-transparent px-4 py-8 shadow-none"
         />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-xl border border-border/60">
           <table className="min-w-[900px] w-full text-sm">
-            <thead className="border-b border-white/10 text-xs text-secondary">
+            <thead className="border-b border-border/60 bg-elevated/40 text-xs text-secondary-text">
               <tr>
-                <th className="py-2 pr-2 text-left">{text.account}</th>
-                <th className="py-2 pr-2 text-left">{text.code}</th>
-                <th className="py-2 pr-2 text-right">{text.quantity}</th>
-                <th className="py-2 pr-2 text-right">账本计算平均成本</th>
-                <th className="py-2 pr-2 text-right">{text.lastPrice}</th>
-                <th className="py-2 pr-2 text-right">{text.marketValue}</th>
-                <th className="py-2 pr-3 text-right">{text.unrealizedPnl}</th>
-                <th className="py-2 pr-3 text-right">{text.returnPct}</th>
-                <th className="min-w-[9rem] py-2 pr-3 text-right">{t('decisionSignals.portfolioColumn')}</th>
-                <th className="w-20 py-2 text-right">{text.action}</th>
+                <th className="px-3 py-2.5 text-left font-medium">{text.account}</th>
+                <th className="px-3 py-2.5 text-left font-medium">{text.code}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{text.quantity}</th>
+                <th className="px-3 py-2.5 text-right font-medium">账本计算平均成本</th>
+                <th className="px-3 py-2.5 text-right font-medium">{text.lastPrice}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{text.marketValue}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{text.unrealizedPnl}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{text.returnPct}</th>
+                <th className="min-w-[9rem] px-3 py-2.5 text-right font-medium">{t('decisionSignals.portfolioColumn')}</th>
+                <th className="w-20 px-3 py-2.5 text-right font-medium">{text.action}</th>
               </tr>
             </thead>
             <tbody>
@@ -85,41 +85,41 @@ export function PositionTable({
                 const analyzing = analysisLoadingKey === rowKey;
                 const signal = signalByPositionKey.get(rowKey);
                 return (
-                  <tr key={rowKey} className="border-b border-white/5">
-                    <td className="py-2 pr-2 text-secondary">{row.accountName}</td>
-                    <td className="py-2 pr-2 font-mono text-foreground">{row.symbol}</td>
-                    <td className="py-2 pr-2 text-right">{row.quantity.toFixed(2)}</td>
-                    <td className="py-2 pr-2 text-right">{row.avgCost.toFixed(4)}</td>
-                    <td className="py-2 pr-2 text-right">
+                  <tr key={rowKey} className="border-b border-border/50 transition-colors last:border-b-0 hover:bg-primary/5">
+                    <td className="px-3 py-2.5 text-secondary-text">{row.accountName}</td>
+                    <td className="px-3 py-2.5 font-mono font-medium text-foreground">{row.symbol}</td>
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums">{row.quantity.toFixed(2)}</td>
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums">{row.avgCost.toFixed(4)}</td>
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums">
                       <div>{formatPositionPrice(row)}</div>
                       <div className={`text-[11px] ${hasPositionPrice(row) ? 'text-secondary' : 'text-warning'}`}>
                         {getPositionPriceLabel(row)}
                       </div>
                     </td>
-                    <td className="py-2 pr-2 text-right">{formatPositionMoney(row.marketValueBase, row)}</td>
-                    <td className={`py-2 pr-3 text-right ${
+                    <td className="px-3 py-2.5 text-right font-medium tabular-nums">{formatPositionMoney(row.marketValueBase, row)}</td>
+                    <td className={`px-3 py-2.5 text-right font-medium tabular-nums ${
                       hasPositionPrice(row)
                         ? row.unrealizedPnlBase >= 0 ? 'text-success' : 'text-danger'
                         : 'text-secondary'
                     }`}>
                       {formatPositionMoney(row.unrealizedPnlBase, row)}
                     </td>
-                    <td className={`py-2 pr-3 text-right ${
+                    <td className={`px-3 py-2.5 text-right font-medium tabular-nums ${
                       hasPositionPrice(row) && row.unrealizedPnlPct !== null && row.unrealizedPnlPct !== undefined
                         ? row.unrealizedPnlPct >= 0 ? 'text-success' : 'text-danger'
                         : 'text-secondary'
                     }`}>
                       {formatSignedPct(row.unrealizedPnlPct)}
                     </td>
-                    <td className="py-2 pr-3 text-right align-top">
+                    <td className="px-3 py-2.5 text-right align-top">
                       <PortfolioSignalSummary item={signal} loading={signalsLoading} />
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"
                         onClick={() => onAnalyze(row)}
                         disabled={analyzing}
-                        className="btn-secondary px-2 py-1 text-xs disabled:cursor-wait disabled:opacity-60"
+                        className="btn-secondary !px-3 !py-1 text-xs disabled:cursor-wait disabled:opacity-60"
                       >
                         {analyzing ? text.submitting : text.analyze}
                       </button>

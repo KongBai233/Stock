@@ -5,7 +5,12 @@ import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 import PaperTradingPage from '../PaperTradingPage';
 
-const { preview, submit } = vi.hoisted(() => ({ preview: vi.fn(), submit: vi.fn() }));
+const { preview, submit, orders, fills } = vi.hoisted(() => ({
+  preview: vi.fn(),
+  submit: vi.fn(),
+  orders: vi.fn(),
+  fills: vi.fn(),
+}));
 
 vi.mock('../../api/portfolio', () => ({
   portfolioApi: { getAccounts: vi.fn().mockResolvedValue({ accounts: [
@@ -22,8 +27,8 @@ vi.mock('../../api/paperTrading', () => ({
       { proposalId: 'proposal-1', symbol: '600519', quantity: 100, limitPrice: 9.5, status: 'new' },
       { proposalId: 'proposal-2', symbol: '000001', status: 'rejected', reasonCodes: ['STALE_QUOTE'] },
     ]),
-    orders: vi.fn().mockResolvedValue([]),
-    fills: vi.fn().mockResolvedValue([]),
+    orders,
+    fills,
     feeProfile: vi.fn().mockResolvedValue(null),
     safety: vi.fn().mockResolvedValue({ mode: 'PAPER_VALIDATION', killSwitch: false }),
     report: vi.fn().mockResolvedValue(null),
@@ -36,6 +41,8 @@ beforeEach(() => {
   localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh');
   preview.mockReset();
   submit.mockReset();
+  orders.mockReset().mockResolvedValue([]);
+  fills.mockReset().mockResolvedValue([]);
 });
 
 describe('PaperTradingPage', () => {
@@ -78,5 +85,27 @@ describe('PaperTradingPage', () => {
     fireEvent.click(send);
     await waitFor(() => expect(submit).toHaveBeenCalledWith('proposal-1'));
     expect(await screen.findByText('已提交模拟委托。')).toBeInTheDocument();
+  });
+
+  it('formats proposal and fill prices consistently', async () => {
+    orders.mockResolvedValue([{
+      orderId: 'order-1',
+      proposalId: 'proposal-1',
+      status: 'filled',
+      submittedAt: '2026-08-13T10:00:00Z',
+      expiresAt: '2026-08-13T11:00:00Z',
+    }]);
+    fills.mockResolvedValue([{
+      fillId: 'fill-1',
+      orderId: 'order-1',
+      price: 9.5,
+      quantity: 100,
+      fees: 0,
+      taxes: 0,
+    }]);
+    render(<MemoryRouter><UiLanguageProvider><PaperTradingPage /></UiLanguageProvider></MemoryRouter>);
+
+    expect(await screen.findByRole('option', { name: '600519 · 100 @ 9.50' })).toBeInTheDocument();
+    expect(await screen.findByText('100 @ 9.50')).toBeInTheDocument();
   });
 });

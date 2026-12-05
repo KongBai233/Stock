@@ -32,20 +32,20 @@ export function PortfolioSummaryCards({
   return (
     <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="组合摘要">
       <Card variant="gradient" padding="md">
-        <p className="text-xs text-secondary">{text.totalEquity}</p>
-        <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalEquity, currency)}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary-text">{text.totalEquity}</p>
+        <p className="mt-2 truncate text-2xl font-semibold tabular-nums tracking-tight text-foreground">{formatMoney(snapshot?.totalEquity, currency)}</p>
       </Card>
       <Card variant="gradient" padding="md">
-        <p className="text-xs text-secondary">{text.totalMarketValue}</p>
-        <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalMarketValue, currency)}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary-text">{text.totalMarketValue}</p>
+        <p className="mt-2 truncate text-2xl font-semibold tabular-nums tracking-tight text-foreground">{formatMoney(snapshot?.totalMarketValue, currency)}</p>
       </Card>
       <Card variant="gradient" padding="md">
-        <p className="text-xs text-secondary">{text.totalCash}</p>
-        <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalCash, currency)}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary-text">{text.totalCash}</p>
+        <p className="mt-2 truncate text-2xl font-semibold tabular-nums tracking-tight text-foreground">{formatMoney(snapshot?.totalCash, currency)}</p>
       </Card>
       <Card variant="gradient" padding="md">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-xs text-secondary">{text.fxStatus}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary-text">{text.fxStatus}</p>
           <button
             type="button"
             className="btn-secondary !px-3 !py-1 !text-xs shrink-0"

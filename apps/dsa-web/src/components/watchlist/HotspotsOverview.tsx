@@ -106,11 +106,12 @@ export default function HotspotsOverview({
 
   const topics = typeof result === 'object' ? result.hotspots.slice(0, 5) : [];
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+  const maxHeat = Math.max(1, ...topics.map((row) => (row.heatScore != null && Number.isFinite(row.heatScore) ? row.heatScore : 0)));
 
   return (
     <Card className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold text-foreground">{tr('A 股热点', 'A-share hotspots')}</h3>
+        <h3 className="text-lg font-semibold tracking-tight text-foreground">{tr('A 股热点', 'A-share hotspots')}</h3>
         {canRefresh ? (
           <button
             type="button"
@@ -125,7 +126,7 @@ export default function HotspotsOverview({
       </div>
 
       {canRefresh ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/25 px-2.5 py-1.5 text-xs">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-elevated/40 px-3 py-1.5 text-xs">
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-secondary-text">
             <input
               type="checkbox"
@@ -138,7 +139,7 @@ export default function HotspotsOverview({
           {autoSample ? (
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
               isCnTrading
-                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : 'bg-muted text-secondary-text'
             }`}>
               {isCnTrading
@@ -150,7 +151,7 @@ export default function HotspotsOverview({
       ) : null}
 
       {refreshError ? (
-        <p role="alert" className="mb-2 text-xs text-rose-500">
+        <p role="alert" className="mb-2 text-xs text-rose-700 dark:text-rose-300">
           {tr('热点刷新失败，请稍后重试。', 'Failed to refresh hotspots. Please try again later.')}
         </p>
       ) : null}
@@ -159,20 +160,25 @@ export default function HotspotsOverview({
       {result === 'disabled' && <p className="text-sm text-secondary-text">{tr('选股未启用或暂不可用。', 'Screening is disabled or unavailable.')}</p>}
       {result === 'error' && <p role="alert" className="text-sm text-secondary-text">{tr('热点快照读取失败，请刷新重试。', 'Could not read the hotspot snapshot. Refresh to retry.')}</p>}
       {typeof result === 'object' && (topics.length ? (
-        <ul className="divide-y divide-border/70">
-          {topics.map((row) => <li key={row.topic} className="py-2 first:pt-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <Link to={hotspotLink(row.topic)} className="break-words text-sm font-medium text-primary hover:underline">
-                {row.name || row.topic}
-              </Link>
+        <ul className="divide-y divide-border/40">
+          {topics.map((row, index) => <li key={row.topic} className="py-2.5 first:pt-0 last:pb-0">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2">
+                <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border/50 bg-elevated/60 text-[10px] font-semibold tabular-nums text-secondary-text">{index + 1}</span>
+                <Link to={hotspotLink(row.topic)} className="break-words text-sm font-medium text-foreground transition-colors hover:text-primary">
+                  {row.name || row.topic}
+                </Link>
+              </span>
               {row.heatScore != null && Number.isFinite(row.heatScore)
-                && <span className="text-xs font-medium tabular-nums text-secondary-text">{tr('热度', 'Heat')} {number.format(row.heatScore)}</span>}
+                && <span className="shrink-0 rounded-full border border-cyan/25 bg-cyan/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-cyan">{tr('热度', 'Heat')} {number.format(row.heatScore)}</span>}
             </div>
-            <HotspotObservation row={row} snapshot={result} />
+            {row.heatScore != null && Number.isFinite(row.heatScore)
+              && <div aria-hidden="true" className="mt-1.5 h-1 overflow-hidden rounded-full bg-border/40"><div className="h-full rounded-full bg-gradient-to-r from-cyan/50 to-cyan/90" style={{ width: `${Math.max(4, Math.min(100, (row.heatScore / maxHeat) * 100))}%` }} /></div>}
+            <div className="mt-1.5"><HotspotObservation row={row} snapshot={result} /></div>
           </li>)}
         </ul>
       ) : <p className="text-sm text-secondary-text">{tr('暂无热点快照，可在选股页刷新。', 'No hotspot snapshot yet. Refresh it on the screening page.')}</p>)}
-      <Link to={hotspotLink()} className="mt-2.5 inline-block text-sm text-primary hover:underline">
+      <Link to={hotspotLink()} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
         {tr('打开热点选股', 'Open hotspot screening')}
       </Link>
     </Card>
