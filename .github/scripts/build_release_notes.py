@@ -184,12 +184,16 @@ def build(tag: str) -> str:
     else:
         lines.append("Maintainers")
 
-    compare_from = previous_tag or tag
+    repo = os.environ.get("GITHUB_REPOSITORY") or "KongBai233/Stock"
+    if previous_tag:
+        changelog_link = f"https://github.com/{repo}/compare/{previous_tag}...{tag}"
+    else:
+        changelog_link = f"https://github.com/{repo}/releases/tag/{tag}"
     lines.extend(
         [
             "",
             "### Full changelog",
-            f"https://github.com/ZhuLinsen/daily_stock_analysis/compare/{compare_from}...{tag}",
+            changelog_link,
             "",
         ]
     )

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-> For user-friendly release highlights, see the [GitHub Releases](https://github.com/ZhuLinsen/daily_stock_analysis/releases) page.
+> For user-friendly release highlights, see the [GitHub Releases](https://github.com/KongBai233/Stock/releases) page.
 
 ## [Unreleased]
 
@@ -53,6 +53,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - [新功能] 模拟盘账户 API 支持从已对账的来源快照幂等创建账户并查询来源关系。普通组合账户接口拒绝直接将券商类型设为 `paper`。
 - [新功能] 模拟盘 API 支持创建、查询和显式确认提交纸面提案，并支持生成、保存和按账户核验验收报告。
 - [新功能] 模拟盘 API 支持显式版本化费率、订单查询与撤销、已入库行情撮合、成交及审计查询，并提供本机急停和人工重置入口。
+
+## [1.0.1] - 2026-12-05
+
+### 发布亮点
+
+- feat: 发布 Stock `v1.0.1` Windows 桌面安装版（`.exe` 安装包 + 免安装便携 `.zip` + 自动更新元数据）。
+- feat: 全面升级 Web 端视觉基座与高频页面布局（顶栏悬浮胶囊导航、深/浅双主题对比度精修、今日总览 KPI/热点/自选、个股工作台、模拟盘、持仓与选股页）。
+- feat: 落地 3+1 多模型共识与盘中监控预算调度，修复独立渠道识别、显式模型严格锁定与 Windows 监控保活启动。
+- fix: 统一全站用户可见品牌文案与页面标题为 Stock，完善模拟盘价格格式与前后端回归测试。
 
 ## [3.30.0] - 2026-08-09
 
